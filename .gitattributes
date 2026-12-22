@@ -1,0 +1,53 @@
+* text=auto eol=lf
+
+# Unity YAML & text assets
+*.cs text diff=csharp eol=lf
+*.asmdef text eol=lf
+*.asmref text eol=lf
+*.shader text eol=lf
+*.compute text eol=lf
+*.hlsl text eol=lf
+*.cginc text eol=lf
+*.inputactions text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.xml text eol=lf
+*.txt text eol=lf
+*.meta text eol=lf
+*.unity text eol=lf
+*.prefab text eol=lf
+*.asset text eol=lf
+*.mat text eol=lf
+*.physicMaterial text eol=lf
+*.physicsMaterial2D text eol=lf
+*.controller text eol=lf
+*.anim text eol=lf
+*.overrideController text eol=lf
+*.mask text eol=lf
+*.renderTexture text eol=lf
+*.lighting text eol=lf
+*.mixer text eol=lf
+*.preset text eol=lf
+
+# Common binary formats
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.psd binary
+*.tif binary
+*.tiff binary
+*.exr binary
+*.hdr binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.fbx binary
+*.glb binary
+*.blend binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.tgz binary

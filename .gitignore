@@ -1,0 +1,85 @@
+# Root-level Unity leftovers and architect review archives
+/[Ll]ibrary/
+/[Tt]emp/
+/IronFrontier-*-ArchitectReview.zip
+
+# Unity generated folders (project lives under Game/)
+Game/[Ll]ibrary/
+Game/[Tt]emp/
+Game/[Oo]bj/
+Game/[Bb]uild/
+Game/[Bb]uilds/
+Game/[Ll]ogs/
+Game/[Uu]ser[Ss]ettings/
+Game/[Mm]emoryCaptures/
+Game/[Rr]ecordings/
+
+# Asset meta data should only be ignored when the corresponding asset is also ignored
+!/Game/Assets/**/*.meta
+
+# Uncomment if using Addressables / Burst / other generated caches
+Game/Assets/AddressableAssetsData/*/*.bin*
+Game/Assets/StreamingAssets/aa.meta
+Game/Assets/StreamingAssets/aa/*
+
+# Unity project IDE / solution files
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+.vs/
+.vscode/
+.idea/
+.gradle/
+ExportedObj/
+.consulo/
+sysinfo.txt
+*.stackdump
+
+# Builds & local logs outside Game/
+[Bb]uilds/
+[Ll]ogs/
+*.apk
+*.aab
+*.unitypackage
+*.app
+*.exe
+*.dll
+!Game/Assets/**/*.dll
+crashlytics-build.properties
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Secrets, keys, and local credentials
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+*.jks
+*.p12
+*.ulf
+secrets.*
+credentials.*
+local.settings.json

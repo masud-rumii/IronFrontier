@@ -1,0 +1,3 @@
+# Resume or authorize the next milestone
+
+Read AGENTS.md, docs/STATUS.md, the latest release report, Git status and the milestone I authorize. Compare repository reality against documented status. Do not assume previous checks passed. Report discrepancies and propose the smallest implementation plan, exact verification steps and risks; wait for my approval before changes. Do not implement anything beyond the named milestone. After approval, implement, verify, record actual results, update documentation, and stop for acceptance. If I only ask to resume interrupted work, continue only the already approved scope and confirm the existing plan and evidence first.

@@ -1,0 +1,19 @@
+{
+    "name": "IronFrontier.Editor",
+    "rootNamespace": "IronFrontier.Editor",
+    "references": [
+        "IronFrontier.Runtime.Core",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

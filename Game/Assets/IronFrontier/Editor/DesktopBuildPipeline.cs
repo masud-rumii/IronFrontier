@@ -1,0 +1,148 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace IronFrontier.Editor
+{
+    /// <summary>
+    /// Reproducible desktop build methods for IF-002 / v0.02.
+    /// Outputs go under Game/Builds/ (excluded from Git).
+    /// No signing, notarization, installers, or cloud services.
+    /// </summary>
+    public static class DesktopBuildPipeline
+    {
+        private const string MacOutputRelativePath = "Builds/macOS/IronFrontier.app";
+        private const string WindowsOutputRelativePath = "Builds/Windows64/IronFrontier.exe";
+        private const int DefaultWindowWidth = 1280;
+        private const int DefaultWindowHeight = 720;
+
+        [MenuItem("IronFrontier/Build/Build macOS (ARM64 Dev)")]
+        public static void BuildMacOS()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            string outputPath = GetProjectRelativeFullPath(MacOutputRelativePath);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS ARM64 Mono Metal (Development)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build Windows (x64 Dev)")]
+        public static void BuildWindows64()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Windows Build Support (Mono) module is not installed for Unity " +
+                    Application.unityVersion + ". Install windows-mono via Unity Hub before running BuildWindows64.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            string outputPath = GetProjectRelativeFullPath(WindowsOutputRelativePath);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("Windows x64 Mono (Development)", outputPath, report);
+        }
+
+        private static void ConfigureCommonDesktopPlayerSettings()
+        {
+            PlayerSettings.companyName = "IronFrontier";
+            PlayerSettings.productName = "IronFrontier";
+            PlayerSettings.bundleVersion = "0.02";
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = DefaultWindowWidth;
+            PlayerSettings.defaultScreenHeight = DefaultWindowHeight;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = false;
+        }
+
+        private static string[] GetEnabledBuildScenes()
+        {
+            string[] scenes = EditorBuildSettings.scenes
+                .Where(s => s.enabled)
+                .Select(s => s.path)
+                .ToArray();
+
+            if (scenes.Length == 0)
+            {
+                throw new InvalidOperationException("No enabled scenes found in EditorBuildSettings.");
+            }
+
+            return scenes;
+        }
+
+        private static void LogBuildResult(string label, string outputPath, BuildReport report)
+        {
+            BuildSummary summary = report.summary;
+            if (summary.result != BuildResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"{label} build FAILED (result={summary.result}, errors={summary.totalErrors}, warnings={summary.totalWarnings}).");
+            }
+
+            Debug.Log(
+                $"[IronFrontier.Build] {label} build SUCCEEDED: path={outputPath}, " +
+                $"sizeBytes={summary.totalSize}, duration={summary.totalTime.TotalSeconds:F2}s, " +
+                $"warnings={summary.totalWarnings}, errors={summary.totalErrors}.");
+        }
+
+        private static string GetProjectRelativeFullPath(string relativePath)
+        {
+            string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? ".";
+            return Path.Combine(projectRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        private static void EnsureParentDirectory(string filePath)
+        {
+            string dir = Path.GetDirectoryName(filePath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+        }
+    }
+}

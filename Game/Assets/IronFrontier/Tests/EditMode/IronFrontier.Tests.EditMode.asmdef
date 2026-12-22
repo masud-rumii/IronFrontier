@@ -5,8 +5,13 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "IronFrontier.Runtime.Core",
+        "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Presentation",
+        "IronFrontier.Runtime.UI",
         "IronFrontier.Editor",
-        "Unity.RenderPipelines.Universal.Runtime"
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

@@ -1,0 +1,17 @@
+{
+    "name": "IronFrontier.Runtime.Input",
+    "rootNamespace": "IronFrontier.Input",
+    "references": [
+        "IronFrontier.Runtime.Core",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -4,9 +4,19 @@ Baseline decisions:
 - ADR-002 (proposed): GameObject-based implementation; no DOTS/ECS in Phase 1.
 - ADR-003 (proposed): Shared local/server simulation; Netcode for GameObjects + Unity Transport candidate for IF-004, local transport only.
 - ADR-004 (accepted, 2026-12-21, owner authorization for IF-001): Zero paid assets; external assets only after provenance review.
-- ADR-005 (proposed): macOS/Windows desktop target; actual architecture and testing matrix recorded during IF-002.
+- ADR-005 (accepted for IF-002 matrix, 2026-12-22): Desktop targets are macOS (`ARM64`, Mono, Metal — built in IF-002; Intel/Universal deferred) and Windows (`x64`, Mono — build pipeline configured, module install and runtime test deferred/BLOCKED until authorized and Windows host available).
 
 ## Recorded entries
+
+### ADR-008 — Standalone development startup flow (`BootstrapSceneTransition`)
+- **Date:** 2026-12-22 (accepted 2026-12-23 at IF-002 closeout)
+- **Status:** accepted
+- **Context:** `Bootstrap.unity` must remain index `0` and minimal for IF-001 compatibility while standalone development builds should automatically enter `FoundationTest.unity` with a single active camera and audio listener.
+- **Options:** (a) Replace `Bootstrap.unity` at index `0` with `FoundationTest.unity` (breaks IF-001 test); (b) Add a persistent singleton bootstrapper; (c) Add a minimal `BootstrapSceneTransition` component in `Bootstrap.unity` with `loadOnlyOutsideEditor = true` calling `SceneManager.LoadScene("FoundationTest", LoadSceneMode.Single)`.
+- **Decision:** Option (c). Preserves all 6 IF-001 EditMode tests untouched, keeps `Bootstrap.unity` minimal in Editor Play Mode, avoids persistent singletons, and guarantees exactly one active camera and audio listener after transition.
+- **Consequences:** Opening `FoundationTest.unity` directly works standalone in Editor Play Mode; launching the standalone `.app` enters `Bootstrap` then immediately transitions to `FoundationTest`.
+- **Approving owner:** Project owner & architect (IF-002 approval and closeout, 2026-12-23)
+- **Related milestone:** IF-002
 
 ### ADR-006 — Lean URP package manifest & Git/serialization baseline
 - **Date:** 2026-12-21

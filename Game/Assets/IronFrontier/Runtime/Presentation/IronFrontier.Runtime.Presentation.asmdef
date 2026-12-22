@@ -1,0 +1,17 @@
+{
+    "name": "IronFrontier.Runtime.Presentation",
+    "rootNamespace": "IronFrontier.Presentation",
+    "references": [
+        "IronFrontier.Runtime.Core",
+        "IronFrontier.Runtime.Input"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

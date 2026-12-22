@@ -1,0 +1,29 @@
+{
+    "name": "IronFrontier.Tests.PlayMode",
+    "rootNamespace": "IronFrontier.Tests.PlayMode",
+    "references": [
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Unity.InputSystem",
+        "Unity.InputSystem.TestFramework",
+        "IronFrontier.Runtime.Core",
+        "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Presentation",
+        "IronFrontier.Runtime.UI",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

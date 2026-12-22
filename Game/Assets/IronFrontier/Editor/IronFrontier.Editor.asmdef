@@ -3,7 +3,12 @@
     "rootNamespace": "IronFrontier.Editor",
     "references": [
         "IronFrontier.Runtime.Core",
-        "Unity.RenderPipelines.Universal.Runtime"
+        "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Presentation",
+        "IronFrontier.Runtime.UI",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

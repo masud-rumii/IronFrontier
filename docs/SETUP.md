@@ -93,4 +93,46 @@ XDG_CACHE_HOME="$HOME/Library/Caches" \
   - `UUM-164737` (CoreCLR): Custom animation clip curves lost with `ModelImporter.clipAnimations` (CoreCLR not used in IronFrontier; sticking to standard Mono).
 
 ## Git Hygiene
-The repository root is initialized on `main` (no commits yet). `.gitignore` excludes `Game/Library/`, `Game/Temp/`, `Game/Obj/`, `Game/Build/`, `Game/Builds/`, `Game/Logs/`, `Game/UserSettings/`, `Game/MemoryCaptures/`, `Game/Recordings/`, IDE files, OS files, and secret/credential extensions. `.gitattributes` enforces LF endings for C# and Unity YAML assets.
+The repository root is initialized on `main` (baseline tag `v0.01`). `.gitignore` excludes root `/[Ll]ibrary/`, `/[Tt]emp/`, `/IronFrontier-*-ArchitectReview.zip`, `Game/Library/`, `Game/Temp/`, `Game/Obj/`, `Game/Build/`, `Game/Builds/`, `Game/Logs/`, `Game/UserSettings/`, `Game/MemoryCaptures/`, `Game/Recordings/`, IDE files, OS files, and secret/credential extensions. `.gitattributes` enforces LF endings for C# and Unity YAML assets.
+
+## IF-002 Controls, Scenes, and Desktop Builds
+- **Controls reference:** See [CONTROLS.md](CONTROLS.md).
+- **Scenes (Build Settings order):**
+  - `[0]` `Assets/IronFrontier/Scenes/Bootstrap.unity` — minimal IF-001 bootstrap; contains `BootstrapSceneTransition` (`loadOnlyOutsideEditor = true`) so standalone builds automatically transition to `FoundationTest` with one active camera and audio listener while Editor Play Mode on `Bootstrap.unity` stays minimal.
+  - `[1]` `Assets/IronFrontier/Scenes/FoundationTest.unity` — ground plane, labeled primitive `PlaceholderTankRoot`, `CameraTarget`, `Main Camera` (`ThirdPersonOrbitCamera`), `Directional Light`, `InputController` (`PlayerInputReader`), and `MinimalStatusHud` (uGUI).
+- **Editor menu commands:**
+  - `IronFrontier -> Foundation -> Configure Foundation Test (IF-002)` (idempotent, preserves existing Inspector tuning)
+  - `IronFrontier -> Build -> Build macOS (ARM64 Dev)` (outputs `Game/Builds/macOS/IronFrontier.app`, `1280x720` windowed, Mono, Metal)
+  - `IronFrontier -> Build -> Build Windows (x64 Dev)` (configured for `Game/Builds/Windows64/IronFrontier.exe`; requires installing `windows-mono` first)
+
+```bash
+# IF-002 idempotent setup + compile check
+XDG_CACHE_HOME="$HOME/Library/Caches" \
+  "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity" \
+  -batchmode -nographics -quit \
+  -projectPath "$(pwd)/Game" \
+  -executeMethod IronFrontier.Editor.FoundationTestSetup.ConfigureAndVerify \
+  -logFile "$(pwd)/Game/Logs/if002-idempotency.log"
+
+# PlayMode tests
+XDG_CACHE_HOME="$HOME/Library/Caches" \
+  "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity" \
+  -batchmode -nographics \
+  -projectPath "$(pwd)/Game" \
+  -runTests -testPlatform PlayMode \
+  -testResults "$(pwd)/Game/Logs/if002-playmode-final.xml" \
+  -logFile "$(pwd)/Game/Logs/if002-playmode-final.log"
+
+# macOS ARM64 Mono Metal Development smoke build
+XDG_CACHE_HOME="$HOME/Library/Caches" \
+  "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity" \
+  -batchmode -nographics -quit \
+  -projectPath "$(pwd)/Game" \
+  -executeMethod IronFrontier.Editor.DesktopBuildPipeline.BuildMacOS \
+  -logFile "$(pwd)/Game/Logs/if002-build-macos.log"
+```
+
+| Target | Architecture / Backend / Graphics | Build Status (IF-002) | Runtime Status (IF-002) |
+|---|---|---|---|
+| macOS | `ARM64` / Mono / Metal (`Development`, `1280x720` windowed) | **PASS** (`Game/Builds/macOS/IronFrontier.app`, `177M`) | **NOT VERIFIED** (manual owner smoke test pending) |
+| Windows | `x64` / Mono (`Development`) | **BLOCKED** (`windows-mono` module not installed) | **BLOCKED** (no Windows environment available) |

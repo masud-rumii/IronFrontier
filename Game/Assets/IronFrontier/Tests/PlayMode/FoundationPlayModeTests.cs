@@ -185,6 +185,8 @@ namespace IronFrontier.Tests.PlayMode
 
             BootstrapSceneTransition transition = Object.FindAnyObjectByType<BootstrapSceneTransition>();
             Assert.That(transition, Is.Not.Null);
+            // Explicitly configure FoundationTest transition target (default standalone target is EnvironmentTest in v0.03).
+            transition.SetTargetScene("FoundationTest", onlyOutsideEditor: true);
             Assert.That(transition.LoadTargetScene(), Is.True);
             yield return null;
             yield return null;

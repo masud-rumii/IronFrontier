@@ -3,7 +3,9 @@
     "rootNamespace": "IronFrontier.Presentation",
     "references": [
         "IronFrontier.Runtime.Core",
-        "IronFrontier.Runtime.Input"
+        "IronFrontier.Runtime.Input",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

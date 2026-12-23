@@ -132,7 +132,33 @@ XDG_CACHE_HOME="$HOME/Library/Caches" \
   -logFile "$(pwd)/Game/Logs/if002-build-macos.log"
 ```
 
-| Target | Architecture / Backend / Graphics | Build Status (IF-002) | Runtime Status (IF-002) |
+| Target | Architecture / Backend / Graphics | Build Status (IF-003) | Runtime Status (IF-003) |
 |---|---|---|---|
-| macOS | `ARM64` / Mono / Metal (`Development`, `1280x720` windowed) | **PASS** (`Game/Builds/macOS/IronFrontier.app`, `177M`) | **NOT VERIFIED** (manual owner smoke test pending) |
+| macOS | `ARM64` / Mono / Metal (`Development`, `1280x720` windowed) | **PASS** (`Game/Builds/macOS/IronFrontier.app`, `180M`) | **PASS** (automated CLI launch + `720p`/`1080p` Metal benchmarks); manual owner driving/collision check pending |
 | Windows | `x64` / Mono (`Development`) | **BLOCKED** (`windows-mono` module not installed) | **BLOCKED** (no Windows environment available) |
+
+## IF-003 Environment Test & Benchmark Commands
+See [ENVIRONMENT.md](ENVIRONMENT.md) for full terrain zones, layers, materials, and benchmark specs.
+
+- **Build Settings order:** `[0] Bootstrap.unity` → `[1] FoundationTest.unity` → `[2] EnvironmentTest.unity`
+- **Editor menu:** `IronFrontier -> Environment -> Configure Environment Test (IF-003)` (idempotent)
+- **Standalone benchmark output:** `Application.persistentDataPath/Benchmarks/` (macOS: `~/Library/Application Support/IronFrontier/IronFrontier/Benchmarks/`), or override with `-ironfrontier-benchmark-output <dir>`.
+
+```bash
+# IF-003 idempotent setup + compile check
+XDG_CACHE_HOME="$HOME/Library/Caches" \
+  "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity" \
+  -batchmode -nographics -quit \
+  -projectPath "$(pwd)/Game" \
+  -executeMethod IronFrontier.Editor.EnvironmentTestSetup.ConfigureAndVerify \
+  -logFile "$(pwd)/Game/Logs/if003-idempotency.log"
+
+# Run standalone macOS Metal benchmark at 1920x1080
+"$(pwd)/Game/Builds/macOS/IronFrontier.app/Contents/MacOS/IronFrontier" \
+  -ironfrontier-benchmark \
+  -ironfrontier-benchmark-width 1920 \
+  -ironfrontier-benchmark-height 1080 \
+  -ironfrontier-benchmark-output "$(pwd)/Game/Logs/if003-benchmark" \
+  -ironfrontier-benchmark-quit \
+  -logFile "$(pwd)/Game/Logs/if003-benchmark-1080p-final.log"
+```

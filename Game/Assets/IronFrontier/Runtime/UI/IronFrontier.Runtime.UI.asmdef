@@ -4,6 +4,7 @@
     "references": [
         "IronFrontier.Runtime.Core",
         "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Presentation",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

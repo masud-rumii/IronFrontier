@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/IronFrontier/Scenes/FoundationTest.unity
     guid: fa74c370cbc174731b72ef822f7e5ad3
+  - enabled: 1
+    path: Assets/IronFrontier/Scenes/EnvironmentTest.unity
+    guid: a2cfd095b92e04da99462a09b209158f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

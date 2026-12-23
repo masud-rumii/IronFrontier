@@ -16,6 +16,12 @@ namespace IronFrontier.Core
         public string TargetSceneName => targetSceneName;
         public bool LoadOnlyOutsideEditor => loadOnlyOutsideEditor;
 
+        public void SetTargetScene(string sceneName, bool onlyOutsideEditor = true)
+        {
+            targetSceneName = sceneName;
+            loadOnlyOutsideEditor = onlyOutsideEditor;
+        }
+
         private void Start()
         {
             if (loadOnlyOutsideEditor && Application.isEditor)

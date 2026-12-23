@@ -18,6 +18,15 @@ Baseline decisions:
 - **Approving owner:** Project owner & architect (IF-002 approval and closeout, 2026-12-23)
 - **Related milestone:** IF-002
 
+### ADR-009 — IF-003 deterministic terrain, layers, shadow distance, and startup target
+- **Date:** 2026-12-23
+- **Status:** accepted (2026-12-23, macOS scope)
+- **Context:** IF-003 needs a reproducible `256×256 m` test terrain with reliable self-collision exclusion, overhead-arch ground clearance, readable terrain shadows, repeatable Metal benchmarks, and automatic launch into `EnvironmentTest` without regressing `FoundationTest`.
+- **Decision:** Keep `PlaceholderTestTarget` untouched and add `TerrainPlaceholderTarget` (`EnvironmentTest` only); add layers `Terrain` (`8`), `Environment` (`9`), `PlayerPlaceholder` (`10`); enable `ThirdPersonOrbitCamera` collision avoidance only in `EnvironmentTest`; raise `PC_RPAsset.m_ShadowDistance` from `50 m` to `100 m`; point `BootstrapSceneTransition` to `EnvironmentTest` (`loadOnlyOutsideEditor = true`) while preserving `[0] Bootstrap`, `[1] FoundationTest`, `[2] EnvironmentTest`; preallocate `131,072` benchmark samples (`~512 KB`) and support opt-in `-ironfrontier-benchmark*` CLI flags outputting to `Application.persistentDataPath/Benchmarks/` (or explicit directory).
+- **Consequences:** All 25 prior tests remain valid (two startup tests explicitly reflect the new default target while retaining `FoundationTest` transition coverage); zero new packages or external assets; macOS M4 baseline benchmarks run untruncated at both `720p` and `1080p`. Post-playtest corrections (2026-12-23): (1) refined `TerrainGenerator` (eliminated `79°` road canyon & `56–73°` ramp side-skirts; `maxSlope = 33.03°`, zero cells `> 35°`), fixed `TerrainData` asset-creation-before-`SetAlphamaps` splat persistence, added terrain-height floor & arena-bounds enforcement to `ThirdPersonOrbitCamera`, added footprint sampling, `36°` traversability limit, `34°` visual tilt limit, and short-first `SnapToGroundImmediate()` to `TerrainPlaceholderTarget`, and added opt-in `-ironfrontier-capture-shots` CLI mode; (2) per owner playtest finding, switched `TerrainPlaceholderTarget` (`EnvironmentTest` only; `PlaceholderTestTarget` / `FoundationTest` preserved) to kinematic heading-relative hull steering (`W`/`S` forward/reverse `8.0`/`5.5 m/s`, `A`/`D` rotate `60°/s`, zero strafing, rotated `OverlapBox`/`BoxCast` collision, rotated 5-point ground sampling, hull-local tilt) and updated `EnvironmentBenchmarkRunner` to steer along the waypoint loop; (3) at closeout, added actual horizontal distance/waypoint/lap/meaningful-traversal reporting and a finalization guard ensuring control restoration on cancel, disable, and I/O failure.
+- **Approving owner:** Product owner (`23/23` manual tests) & independent architect (IF-003 approval and closeout, 2026-12-23, macOS scope; Windows deferred/`BLOCKED`)
+- **Related milestone:** IF-003
+
 ### ADR-006 — Lean URP package manifest & Git/serialization baseline
 - **Date:** 2026-12-21
 - **Status:** accepted

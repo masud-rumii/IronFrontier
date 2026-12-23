@@ -199,7 +199,7 @@ namespace IronFrontier.Tests.EditMode
             {
                 Assert.That(CountComponents<BootstrapSceneTransition>(opened), Is.EqualTo(1));
                 BootstrapSceneTransition transition = FindComponent<BootstrapSceneTransition>(opened);
-                Assert.That(transition.TargetSceneName, Is.EqualTo("FoundationTest"));
+                Assert.That(transition.TargetSceneName, Is.EqualTo("EnvironmentTest"));
                 Assert.That(transition.LoadOnlyOutsideEditor, Is.True);
             }
             finally

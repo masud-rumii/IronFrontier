@@ -412,7 +412,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e00284aae41b24c81ba9bbefb5f12a37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: IronFrontier.Runtime.Core::IronFrontier.Core.BootstrapSceneTransition
-  targetSceneName: FoundationTest
+  targetSceneName: EnvironmentTest
   loadOnlyOutsideEditor: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

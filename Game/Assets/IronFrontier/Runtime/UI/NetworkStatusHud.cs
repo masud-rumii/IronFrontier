@@ -121,7 +121,7 @@ namespace IronFrontier.UI
             }
 
             _sb.Clear();
-            _sb.AppendLine("IronFrontier v0.04");
+            _sb.AppendLine("IronFrontier v0.05");
             _sb.AppendLine("Network Test (Loopback)");
 
             if (sessionController == null)

@@ -53,7 +53,7 @@ namespace IronFrontier.UI
             PlayerInputReader reader,
             Text textComponent,
             EnvironmentBenchmarkRunner runner,
-            string version = "IronFrontier v0.04",
+            string version = "IronFrontier v0.05",
             string scene = "Environment Test",
             bool enableDiagnostics = true,
             float refreshInterval = 0.5f)

@@ -483,13 +483,13 @@ namespace IronFrontier.Editor
             else
             {
                 MinimalStatusHud existingHud = FindComponentInScene<MinimalStatusHud>(scene);
-                if (existingHud != null && existingHud.VersionLabel != "IronFrontier v0.04")
+                if (existingHud != null && existingHud.VersionLabel != "IronFrontier v0.05")
                 {
                     var hudSo = new SerializedObject(existingHud);
                     SerializedProperty versionProp = hudSo.FindProperty("versionLabel");
                     if (versionProp != null)
                     {
-                        versionProp.stringValue = "IronFrontier v0.04";
+                        versionProp.stringValue = "IronFrontier v0.05";
                         hudSo.ApplyModifiedPropertiesWithoutUndo();
                         EditorUtility.SetDirty(existingHud);
                         dirty = true;
@@ -850,7 +850,7 @@ namespace IronFrontier.Editor
                 inputReader,
                 statusText,
                 benchmarkRunner,
-                version: "IronFrontier v0.04",
+                version: "IronFrontier v0.05",
                 scene: "Environment Test",
                 enableDiagnostics: true,
                 refreshInterval: 0.5f);

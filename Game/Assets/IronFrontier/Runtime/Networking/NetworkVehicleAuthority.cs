@@ -57,6 +57,7 @@ namespace IronFrontier.Networking
         [Header("Visual Distinction")]
         [SerializeField] private Color localHullColor = new Color(0.32f, 0.38f, 0.26f, 1f);
         [SerializeField] private Color remoteHullColor = new Color(0.28f, 0.36f, 0.48f, 1f);
+        [SerializeField] private Color secondaryRemoteHullColor = new Color(0.58f, 0.43f, 0.24f, 1f);
 
         private readonly NetworkVariable<VehicleStateNet> _replicatedState = new NetworkVariable<VehicleStateNet>(
             default,
@@ -64,6 +65,31 @@ namespace IronFrontier.Networking
             NetworkVariableWritePermission.Server);
 
         private readonly NetworkVariable<int> _rejectedCommandCountNet = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> _unauthorizedCommandCountNet = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> _nonFiniteCommandCountNet = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> _outOfRangeCommandCountNet = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> _staleSequenceCommandCountNet = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        private readonly NetworkVariable<int> _rateLimitedCommandCountNet = new NetworkVariable<int>(
             0,
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
@@ -111,8 +137,15 @@ namespace IronFrontier.Networking
         public float PresentationYawDegrees => _presentationYawDegrees;
         public Quaternion PresentationLocalTilt => _presentationLocalTilt;
         public bool UsesDirectHostCommandPath => IsServer && IsOwner;
+        public bool HasActiveInputReader => _localInputReader != null;
         public int BufferedSnapshotCount => _interpolator.BufferedCount;
         public int RejectedCommandCount => IsServer && _validator != null ? _validator.RejectedCount : _rejectedCommandCountNet.Value;
+        public int UnauthorizedCommandCount => IsServer && _validator != null ? _validator.UnauthorizedCount : _unauthorizedCommandCountNet.Value;
+        public int NonFiniteCommandCount => IsServer && _validator != null ? _validator.NonFiniteCount : _nonFiniteCommandCountNet.Value;
+        public int OutOfRangeCommandCount => IsServer && _validator != null ? _validator.OutOfRangeCount : _outOfRangeCommandCountNet.Value;
+        public int StaleSequenceCommandCount => IsServer && _validator != null ? _validator.StaleSequenceCount : _staleSequenceCommandCountNet.Value;
+        public int RateLimitedCommandCount => IsServer && _validator != null ? _validator.RateLimitedCount : _rateLimitedCommandCountNet.Value;
+        public uint NextLocalCommandSequence => _localCommandSequence;
         public int SentCommandsCount => _sentCommandsCount;
         public int AcceptedCommandsCount => _acceptedCommandsCount;
         public int PublishedStatesCount => _publishedStatesCount;
@@ -189,9 +222,10 @@ namespace IronFrontier.Networking
             _sentCommandsCount++;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>
-        /// Explicit diagnostic helper for automated tests proving that raw invalid / non-owner RPCs
-        /// are rejected on the server via the real NGO RPC path without altering authoritative state.
+        /// Explicit diagnostic helper compiled ONLY into Editor and Development builds for verifying
+        /// real NGO RPC rejection (unauthorized owner, NaN/Inf, out-of-range, stale sequence, rate burst).
         /// </summary>
         public void SubmitRawCommandForTest(uint sequence, float throttle, float steer)
         {
@@ -207,6 +241,7 @@ namespace IronFrontier.Networking
                 Steer = steer
             });
         }
+#endif
 
         public override void OnNetworkSpawn()
         {
@@ -411,9 +446,19 @@ namespace IronFrontier.Networking
             }
 
             double serverTime = NetworkManager != null ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
-            if (!_validator.ValidateAndAccept(senderClientId, cmd, serverTime, out _))
+            if (!_validator.ValidateAndAccept(senderClientId, cmd, serverTime, out CommandRejectReason rejectReason))
             {
                 _rejectedCommandCountNet.Value = _validator.RejectedCount;
+                _unauthorizedCommandCountNet.Value = _validator.UnauthorizedCount;
+                _nonFiniteCommandCountNet.Value = _validator.NonFiniteCount;
+                _outOfRangeCommandCountNet.Value = _validator.OutOfRangeCount;
+                _staleSequenceCommandCountNet.Value = _validator.StaleSequenceCount;
+                _rateLimitedCommandCountNet.Value = _validator.RateLimitedCount;
+                if (rejectReason != CommandRejectReason.RateLimited || _validator.RateLimitedCount <= 3)
+                {
+                    Debug.Log($"[IronFrontier.Net] Validator rejected cmd: netObj={NetworkObjectId} owner={OwnerClientId} sender={senderClientId} seq={cmd.Sequence} reason={rejectReason} totalRejected={_validator.RejectedCount}.");
+                }
+
                 return;
             }
 
@@ -497,7 +542,7 @@ namespace IronFrontier.Networking
                 return;
             }
 
-            Color targetColor = IsOwner ? localHullColor : remoteHullColor;
+            Color targetColor = ResolveHullColor();
             _colorBlock ??= new MaterialPropertyBlock();
 
             foreach (Renderer r in visualModel.GetComponentsInChildren<Renderer>(true))
@@ -510,6 +555,20 @@ namespace IronFrontier.Networking
                     r.SetPropertyBlock(_colorBlock);
                 }
             }
+        }
+
+        private Color ResolveHullColor()
+        {
+            if (IsOwner)
+            {
+                return localHullColor;
+            }
+
+            ulong localId = NetworkManager != null ? NetworkManager.LocalClientId : 0UL;
+            bool useSecondary = localId == 0UL
+                ? (OwnerClientId % 2UL == 0UL)
+                : (OwnerClientId != 0UL && OwnerClientId != localId);
+            return useSecondary ? secondaryRemoteHullColor : remoteHullColor;
         }
 
         private void SubscribeLocalServerTick()

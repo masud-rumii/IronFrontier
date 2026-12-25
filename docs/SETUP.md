@@ -132,10 +132,10 @@ XDG_CACHE_HOME="$HOME/Library/Caches" \
   -logFile "$(pwd)/Game/Logs/if002-build-macos.log"
 ```
 
-| Target | Architecture / Backend / Graphics | Build Status (IF-003) | Runtime Status (IF-003) |
+| Target | Architecture / Backend / Graphics | Build Status (v0.05 / Phase 1) | Runtime Status (v0.05 / Phase 1) |
 |---|---|---|---|
-| macOS | `ARM64` / Mono / Metal (`Development`, `1280x720` windowed) | **PASS** (`Game/Builds/macOS/IronFrontier.app`, `180M`) | **PASS** (automated CLI launch + `720p`/`1080p` Metal benchmarks); manual owner driving/collision check pending |
-| Windows | `x64` / Mono (`Development`) | **BLOCKED** (`windows-mono` module not installed) | **BLOCKED** (no Windows environment available) |
+| macOS | `ARM64` / Mono / Metal (`Development`, `1280x720` windowed) | **PASS** (`Game/Builds/macOS/IronFrontier.app`, `191M`, `0` warn/err) | **PASS** (`91/91` automated tests, `6/6` final-binary 3-/4-process scenarios incl. `300 s` soak, final `720p`/`1080p` Metal benchmarks) |
+| Windows | `x64` / Mono (`Development`) | **BLOCKED** (`windows-mono` module not installed) | **BLOCKED** (no Windows x64 host/VM available) |
 
 ## IF-003 Environment Test & Benchmark Commands
 See [ENVIRONMENT.md](ENVIRONMENT.md) for full terrain zones, layers, materials, and benchmark specs.
@@ -184,3 +184,10 @@ XDG_CACHE_HOME="$HOME/Library/Caches" \
   -executeMethod IronFrontier.Editor.NetworkTestSetup.ConfigureAndVerify \
   -logFile "$(pwd)/Game/Logs/if004-idempotency.log"
 ```
+
+## IF-005 / v0.05 Automation Scripts & Platform Gate
+- **Bundle version:** `0.05` (`ProjectSettings.asset`, `EnvironmentTest`, `NetworkTest`).
+- **Build & test pipeline:** `./scripts/run_if005_build.sh` (runs setup, idempotency pass verifying `no changes` / `changed=False`, EditMode, PlayMode, native ARM64 macOS build; pass `--with-windows` only after owner-approved installation of `windows-mono` — returns exit code `3` and `BLOCKED:` when absent; supports `--skip-setup`, `--skip-tests`, `--skip-mac-build`, `--out-dir`).
+- **Three-process network smoke harness:** `./scripts/run_if005_net_smoke.sh <3player-soak|collision-3way|rogue-and-invalid-rpc|disconnect-reconnect|host-shutdown|4th-client-rejected>` (supports `--port`, `--out-dir`, `--duration`). Uses coordinated `ready-*` / `go.signal` / `measure-start.signal` / `done-*` barriers (all peers except Host in `host-shutdown` wait for all `done-*.json` signals before tearing down), verifies exit code `0` on every launched process (including `host-shutdown` and `client3` in `4th-client-rejected`), validates strict JSON schema/types/finiteness, enforces scenario-specific expected disconnect counts, and passes `-ironfrontier-net-quit-on-disconnect` to `client3`.
+- **Windows Build Support (`6000.7.1f1` `modules.json`):** Requires `windows-mono` (`Windows Build Support (Mono)`, `421 MB` download / `1,059 MB` installed; not `windows-coreclr` or `windows-server`). Currently **not installed**; installing it on macOS requires separate owner authorization and enables cross-compilation only (Windows runtime verification requires a compatible Windows x64 host/VM). Note: unused `WebGLSupport` occupies `6.5G` in `PlaybackEngines` (do not delete without owner approval).
+- **Standalone benchmark path note:** Unity macOS standalone apps run with `cwd = Game/Builds/macOS/`, so pass an **absolute** path to `-ironfrontier-benchmark-output` and `-logFile` when running offline benchmarks directly.

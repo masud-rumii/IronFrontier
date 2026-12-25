@@ -345,7 +345,7 @@ namespace IronFrontier.Tests.PlayMode
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(panelRect);
 
-            Assert.That(statusText.text, Does.Contain("IronFrontier v0.04"));
+            Assert.That(statusText.text, Does.Contain("IronFrontier v0.05"));
             Assert.That(statusText.text, Does.Contain("Environment Test"));
             Assert.That(statusText.text, Does.Contain("F9: Start | F10: Cancel"));
             Assert.That(panelRect.rect.width, Is.GreaterThanOrEqualTo(statusText.preferredWidth + layoutGroup.padding.horizontal - 0.5f));

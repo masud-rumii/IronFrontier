@@ -288,7 +288,7 @@ namespace IronFrontier.Editor
                 nm.RunInBackground = true;
 
                 session = netGo.AddComponent<NetworkSessionController>();
-                session.Configure(nm, transport, inputReader, orbitCamera, NetworkSessionController.DefaultPort, maxPlayerCount: 2);
+                session.Configure(nm, transport, inputReader, orbitCamera, NetworkSessionController.DefaultPort, maxPlayerCount: NetworkSessionController.DefaultMaxPlayers);
                 EditorUtility.SetDirty(nm);
                 EditorUtility.SetDirty(transport);
                 EditorUtility.SetDirty(session);
@@ -297,12 +297,26 @@ namespace IronFrontier.Editor
             else
             {
                 session = nm.GetComponent<NetworkSessionController>();
+                if (session != null && EnsureThreePlayerSessionConfig(session))
+                {
+                    dirty = true;
+                }
             }
 
             if (FindComponentInScene<NetworkStatusHud>(scene) == null)
             {
                 CreateNetworkHud(session, inputReader);
                 dirty = true;
+            }
+            else
+            {
+                NetworkStatusHud existingHud = FindComponentInScene<NetworkStatusHud>(scene);
+                if (existingHud != null && existingHud.StatusText != null && existingHud.StatusText.text.Contains("IronFrontier v0.04"))
+                {
+                    existingHud.RefreshDisplay();
+                    EditorUtility.SetDirty(existingHud.StatusText);
+                    dirty = true;
+                }
             }
 
             if (dirty)
@@ -318,6 +332,92 @@ namespace IronFrontier.Editor
             {
                 Debug.Log($"[IronFrontier.Editor] NetworkTest scene already valid at {NetworkTestScenePath} (no changes).");
             }
+        }
+
+        private static bool EnsureThreePlayerSessionConfig(NetworkSessionController session)
+        {
+            bool changed = false;
+            var so = new SerializedObject(session);
+
+            SerializedProperty maxPlayersProp = so.FindProperty("maxPlayers");
+            if (maxPlayersProp != null && maxPlayersProp.intValue != NetworkSessionController.DefaultMaxPlayers)
+            {
+                maxPlayersProp.intValue = NetworkSessionController.DefaultMaxPlayers;
+                changed = true;
+            }
+
+            Vector3[] expectedSpawns =
+            {
+                new Vector3(-8f, 0f, 0f),
+                new Vector3(8f, 0f, 0f),
+                new Vector3(0f, 0f, -10f)
+            };
+            float[] expectedYaws = { 0f, 0f, 0f };
+
+            SerializedProperty spawnsProp = so.FindProperty("spawnPositions");
+            if (spawnsProp != null)
+            {
+                bool matches = spawnsProp.arraySize == expectedSpawns.Length;
+                if (matches)
+                {
+                    for (int i = 0; i < expectedSpawns.Length; i++)
+                    {
+                        if ((spawnsProp.GetArrayElementAtIndex(i).vector3Value - expectedSpawns[i]).sqrMagnitude > 0.0001f)
+                        {
+                            matches = false;
+                            break;
+                        }
+                    }
+                }
+
+                if (!matches)
+                {
+                    spawnsProp.arraySize = expectedSpawns.Length;
+                    for (int i = 0; i < expectedSpawns.Length; i++)
+                    {
+                        spawnsProp.GetArrayElementAtIndex(i).vector3Value = expectedSpawns[i];
+                    }
+
+                    changed = true;
+                }
+            }
+
+            SerializedProperty yawsProp = so.FindProperty("spawnYaws");
+            if (yawsProp != null)
+            {
+                bool matches = yawsProp.arraySize == expectedYaws.Length;
+                if (matches)
+                {
+                    for (int i = 0; i < expectedYaws.Length; i++)
+                    {
+                        if (!Mathf.Approximately(yawsProp.GetArrayElementAtIndex(i).floatValue, expectedYaws[i]))
+                        {
+                            matches = false;
+                            break;
+                        }
+                    }
+                }
+
+                if (!matches)
+                {
+                    yawsProp.arraySize = expectedYaws.Length;
+                    for (int i = 0; i < expectedYaws.Length; i++)
+                    {
+                        yawsProp.GetArrayElementAtIndex(i).floatValue = expectedYaws[i];
+                    }
+
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(session);
+                Debug.Log("[IronFrontier.Editor] Updated NetworkTest session config to 3 players with spawns (-8,0,0), (8,0,0), (0,0,-10).");
+            }
+
+            return changed;
         }
 
         private static void CreateNetworkHud(NetworkSessionController session, PlayerInputReader inputReader)

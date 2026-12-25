@@ -669,14 +669,16 @@ MonoBehaviour:
   inputReader: {fileID: 1408790954}
   orbitCamera: {fileID: 1951782530}
   port: 7777
-  maxPlayers: 2
+  maxPlayers: 3
   spawnObstacleMask:
     serializedVersion: 2
     m_Bits: 512
   spawnPositions:
   - {x: -8, y: 0, z: 0}
   - {x: 8, y: 0, z: 0}
+  - {x: 0, y: 0, z: -10}
   spawnYaws:
+  - 0
   - 0
   - 0
 --- !u!114 &390177847
@@ -2383,7 +2385,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1.15
-  m_Text: 'IronFrontier v0.04
+  m_Text: 'IronFrontier v0.05
 
     Network Test (Loopback)
 
@@ -2393,7 +2395,7 @@ MonoBehaviour:
 
     Local ClientId: 0
 
-    Players: 0 / 2
+    Players: 0 / 3
 
     Local Vehicle: None
 

@@ -509,6 +509,107 @@ namespace IronFrontier.Tests.EditMode
         }
 
         [Test]
+        public void VehicleFootprintCollision_NearContactEscapesMultiVehicleSlidesAndCombinedInput()
+        {
+            var probe = new MockEnvironmentProbe();
+            var cfg = new VehicleSimulationConfig
+            {
+                moveSpeed = 8f,
+                reverseSpeed = 5.5f,
+                rotationSpeedDegreesPerSecond = 60f,
+                footprintHalfWidth = 1.75f,
+                footprintHalfLength = 2.55f,
+                collisionHeight = 1.2f,
+                collisionBoxHalfHeight = 0.6f,
+                collisionSkin = 0.08f,
+                heightSmoothTime = 0f,
+                arenaMin = new Vector2(-40f, -40f),
+                arenaMax = new Vector2(40f, 40f)
+            };
+
+            // 1. Parallel skin graze (phys gap = 0.075 m, skin overlap = 0.005 m):
+            // W and S must both move cleanly without getting trapped while maintaining 0 physical overlap.
+            var anchor0 = new System.Collections.Generic.List<VehicleFootprint>
+            {
+                VehicleFootprint.FromPose(2, new Vector3(0f, 2f, 0f), 0f, cfg)
+            };
+            var sim = new VehicleKinematicSimulator(cfg, probe);
+            sim.ResetState(new Vector3(3.575f, 2f, 0f), 0f, snapToGround: true);
+            sim.Step(new VehicleCommand(1, 1f, 0f), 1f / 60f, selfId: 1, otherVehicles: anchor0);
+            Assert.That(sim.Position.z, Is.GreaterThan(0.10f), "Forward (W) parallel to grazed skin must not be deadlocked.");
+            Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), anchor0, 1, 0f), Is.False);
+
+            sim.ResetState(new Vector3(3.575f, 2f, 0f), 0f, snapToGround: true);
+            sim.Step(new VehicleCommand(2, -1f, 0f), 1f / 60f, selfId: 1, otherVehicles: anchor0);
+            Assert.That(sim.Position.z, Is.LessThan(-0.07f), "Reverse (S) parallel to grazed skin must not be deadlocked.");
+            Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), anchor0, 1, 0f), Is.False);
+
+            // 2. Perpendicular near-contact graze (deltaYaw = 90.06 deg, skinOv = 0.0198 m, phys = 0.0 m):
+            // W, S, and small-angle A rotation must all be allowed without deadlocking.
+            var anchorPerp = new System.Collections.Generic.List<VehicleFootprint>
+            {
+                VehicleFootprint.FromPose(2, Vector3.up * 2f, 260.6989f, cfg)
+            };
+            sim.ResetState(new Vector3(-4.415808f, 2f, -0.021998f), 350.7564f, snapToGround: true);
+            sim.Step(new VehicleCommand(3, -1f, 0f), 1f / 60f, selfId: 1, otherVehicles: anchorPerp);
+            Assert.That(Vector3.Distance(sim.Position, new Vector3(-4.415808f, 2f, -0.021998f)), Is.GreaterThan(0.05f),
+                "Reverse (S) in perpendicular skin graze must escape cleanly.");
+            Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), anchorPerp, 1, 0f), Is.False);
+
+            sim.ResetState(new Vector3(-4.415808f, 2f, -0.021998f), 350.7564f, snapToGround: true);
+            sim.Step(new VehicleCommand(4, 0f, -1f), 1f / 60f, selfId: 1, otherVehicles: anchorPerp);
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(350.7564f, sim.YawDegrees)), Is.GreaterThan(0.04f),
+                "Fine-angle rotation (A) away from perpendicular corner graze must succeed.");
+            Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), anchorPerp, 1, 0f), Is.False);
+
+            // 3. Three-vehicle near-contact constraint (ov_b = 0.00378 m, ov_c = 0.00299 m, both phys = 0.0 m):
+            // Reverse (S) clears vehicle C without worsening vehicle B and must succeed.
+            var others3 = new System.Collections.Generic.List<VehicleFootprint>
+            {
+                VehicleFootprint.FromPose(2, Vector3.up * 2f, 75.88955f, cfg),
+                VehicleFootprint.FromPose(3, new Vector3(-5.742827f, 2f, -1.325327f), 70.55205f, cfg)
+            };
+            Vector3 start3 = new Vector3(-1.602914f, 2f, -4.950466f);
+            sim.ResetState(start3, 307.25243f, snapToGround: true);
+            sim.Step(new VehicleCommand(5, -1f, 0f), 1f / 60f, selfId: 1, otherVehicles: others3);
+            Assert.That(Vector3.Distance(sim.Position, start3), Is.GreaterThan(0.05f),
+                "Three-vehicle reverse escape clearing neighbor C without worsening neighbor B must not be rejected.");
+            Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), others3, 1, 0f), Is.False);
+
+            // 4. Small tangent slide (~3 deg off perpendicular into anchor0 -> ~0.007 m/tick slide, previously dropped by sqrMagnitude > 0.0001f).
+            sim.ResetState(new Vector3(4.475f, 2f, 0f), 273f, snapToGround: true);
+            sim.Step(new VehicleCommand(6, 1f, 0f), 1f / 60f, selfId: 1, otherVehicles: anchor0);
+            Assert.That(sim.Position.z, Is.GreaterThan(0.004f),
+                "Valid small tangent slide (0.001..0.01 m/tick) along contact face must be preserved.");
+            Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), anchor0, 1, 0f), Is.False);
+
+            // 5. Combined movement + rotation (S+D) over 60 ticks from flush corner contact creates clearance and rotates cleanly.
+            sim.ResetState(new Vector3(0f, 2f, 5.18f), 180f, snapToGround: true);
+            for (uint i = 7; i <= 66; i++)
+            {
+                sim.Step(new VehicleCommand(i, -1f, 1f), 1f / 60f, selfId: 1, otherVehicles: anchor0);
+                Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, sim.CurrentState, cfg), anchor0, 1, 0f), Is.False);
+            }
+
+            Assert.That(sim.Position.z, Is.GreaterThan(7.5f), "Combined S+D from flush nose-to-nose must back away cleanly.");
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(180f, sim.YawDegrees)), Is.GreaterThan(20f), "Combined S+D must rotate once clearance opens.");
+
+            // 6. Repeat 45-degree diagonal corner contact over 120 ticks + verify identical determinism across two instances.
+            var simA = new VehicleKinematicSimulator(cfg, probe);
+            var simB = new VehicleKinematicSimulator(cfg, probe);
+            simA.ResetState(new Vector3(4.5f, 2f, 5.5f), 225f, snapToGround: true);
+            simB.ResetState(new Vector3(4.5f, 2f, 5.5f), 225f, snapToGround: true);
+            for (uint i = 1; i <= 120; i++)
+            {
+                var cmd = i <= 60 ? new VehicleCommand(i, 1f, i % 10 < 5 ? 0.5f : -0.5f) : new VehicleCommand(i, -1f, 1f);
+                simA.Step(cmd, 1f / 60f, selfId: 1, otherVehicles: anchor0);
+                simB.Step(cmd, 1f / 60f, selfId: 1, otherVehicles: anchor0);
+                Assert.That(VehicleFootprintCollision.OverlapsAny(VehicleFootprint.FromState(1, simA.CurrentState, cfg), anchor0, 1, 0f), Is.False);
+                Assert.That(simA.CurrentState, Is.EqualTo(simB.CurrentState));
+            }
+        }
+
+        [Test]
         public void NetworkMetrics_ComputeFrameStatistics_TracksTotalFramesAndTruncation()
         {
             // Simulate 20,000 total frames across 20.0 s while only 16 samples fit in the buffer.
@@ -540,6 +641,182 @@ namespace IronFrontier.Tests.EditMode
             Assert.That(p99Ms, Is.EqualTo(10f).Within(0.01f));
             Assert.That(avgMs, Is.GreaterThan(1f));
             Assert.That(onePctLowFps, Is.EqualTo(100f).Within(0.5f));
+        }
+
+        [Test]
+        public void VehicleFootprintCollision_ThreeVehicleConvergenceAndDisconnectRemoval()
+        {
+            var probe = new MockEnvironmentProbe();
+            var cfg = new VehicleSimulationConfig
+            {
+                moveSpeed = 8f,
+                reverseSpeed = 5.5f,
+                rotationSpeedDegreesPerSecond = 60f,
+                footprintHalfWidth = 1.75f,
+                footprintHalfLength = 2.55f,
+                collisionHeight = 1.2f,
+                collisionBoxHalfHeight = 0.6f,
+                collisionSkin = 0.08f,
+                heightSmoothTime = 0f,
+                arenaMin = new Vector2(-40f, -40f),
+                arenaMax = new Vector2(40f, 40f)
+            };
+
+            var v1 = new VehicleKinematicSimulator(cfg, probe);
+            var v2 = new VehicleKinematicSimulator(cfg, probe);
+            var v3 = new VehicleKinematicSimulator(cfg, probe);
+            v1.ResetState(new Vector3(-8f, 2f, 0f), 90f, snapToGround: true);
+            v2.ResetState(new Vector3(8f, 2f, 0f), -90f, snapToGround: true);
+            v3.ResetState(new Vector3(0f, 2f, -10f), 0f, snapToGround: true);
+
+            var footprints = new System.Collections.Generic.List<VehicleFootprint>(3)
+            {
+                VehicleFootprint.FromState(1, v1.CurrentState, cfg),
+                VehicleFootprint.FromState(2, v2.CurrentState, cfg),
+                VehicleFootprint.FromState(3, v3.CurrentState, cfg)
+            };
+
+            for (uint i = 1; i <= 180; i++)
+            {
+                v1.Step(new VehicleCommand(i, 1f, 0f), 1f / 60f, selfId: 1, otherVehicles: footprints);
+                footprints[0] = VehicleFootprint.FromState(1, v1.CurrentState, cfg);
+                v2.Step(new VehicleCommand(i, 1f, 0f), 1f / 60f, selfId: 2, otherVehicles: footprints);
+                footprints[1] = VehicleFootprint.FromState(2, v2.CurrentState, cfg);
+                v3.Step(new VehicleCommand(i, 1f, 0f), 1f / 60f, selfId: 3, otherVehicles: footprints);
+                footprints[2] = VehicleFootprint.FromState(3, v3.CurrentState, cfg);
+
+                for (int a = 0; a < footprints.Count; a++)
+                {
+                    for (int b = a + 1; b < footprints.Count; b++)
+                    {
+                        Assert.That(
+                            VehicleFootprintCollision.TryComputeOverlap(footprints[a], footprints[b], 0f, out float depth, out _),
+                            Is.False,
+                            $"Tick {i}: vehicles {a + 1} and {b + 1} overlapped by {depth:F5} m.");
+                    }
+                }
+            }
+
+            // Simulate disconnect removal of vehicle 1 -> vehicle 2 must now advance past x=0 into vacated space.
+            float v2BeforeRemovalX = v2.Position.x;
+            footprints.RemoveAt(0);
+            for (uint i = 181; i <= 240; i++)
+            {
+                v2.Step(new VehicleCommand(i, 1f, 0f), 1f / 60f, selfId: 2, otherVehicles: footprints);
+                footprints[0] = VehicleFootprint.FromState(2, v2.CurrentState, cfg);
+                v3.Step(new VehicleCommand(i, 0f, 0f), 1f / 60f, selfId: 3, otherVehicles: footprints);
+                footprints[1] = VehicleFootprint.FromState(3, v3.CurrentState, cfg);
+            }
+
+            Assert.That(v2.Position.x, Is.LessThan(v2BeforeRemovalX - 1.0f),
+                "Vehicle 2 remained blocked after disconnected vehicle 1 was removed from collision list.");
+            Assert.That(
+                VehicleFootprintCollision.TryComputeOverlap(footprints[0], footprints[1], 0f, out _, out _),
+                Is.False);
+        }
+
+        [Test]
+        public void VehicleCommandValidator_TracksRejectionCountsByReason()
+        {
+            var v = new VehicleCommandValidator(expectedOwnerClientId: 5, maxCommandsPerSecond: 2, staleInputTimeoutSeconds: 0.25);
+
+            Assert.That(v.ValidateAndAccept(9, new VehicleCommand(1, 0f, 0f), 1.0, out _), Is.False);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(2, float.NaN, 0f), 1.0, out _), Is.False);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(3, 0f, float.NegativeInfinity), 1.0, out _), Is.False);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(4, 2.0f, 0f), 1.0, out _), Is.False);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(10, 0.5f, 0f), 1.0, out _), Is.True);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(10, 0.5f, 0f), 1.01, out _), Is.False);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(9, 0.5f, 0f), 1.02, out _), Is.False);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(11, 0.5f, 0f), 1.03, out _), Is.True);
+            Assert.That(v.ValidateAndAccept(5, new VehicleCommand(12, 0.5f, 0f), 1.04, out _), Is.False);
+
+            Assert.That(v.UnauthorizedCount, Is.EqualTo(1));
+            Assert.That(v.NonFiniteCount, Is.EqualTo(2));
+            Assert.That(v.OutOfRangeCount, Is.EqualTo(1));
+            Assert.That(v.StaleSequenceCount, Is.EqualTo(2));
+            Assert.That(v.RateLimitedCount, Is.EqualTo(1));
+            Assert.That(v.RejectedCount, Is.EqualTo(7));
+        }
+
+        [Test]
+        public void NetworkSession_BarrierReadinessAndSoakEvaluation_RejectsConnectingAndIncompleteRuns()
+        {
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Connecting, 3, 3, 3, true), Is.False);
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Disconnected, 3, 3, 3, true), Is.False);
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Client, 2, 2, 3, true), Is.False);
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Client, 3, 2, 3, true), Is.False);
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Client, 3, 3, 3, false), Is.False);
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Host, 3, 3, 3, true), Is.True);
+            Assert.That(NetworkSessionController.EvaluateBarrierReadiness(NetworkSessionRole.Client, 3, 3, 3, true), Is.True);
+
+            Assert.That(NetworkSessionController.EvaluateSoakPass(false, 18000, 300f, 300f, false, 0, 0f, 0.001f, out _), Is.False);
+            Assert.That(NetworkSessionController.EvaluateSoakPass(true, 0, 300f, 300f, false, 0, 0f, 0.001f, out _), Is.False);
+            Assert.That(NetworkSessionController.EvaluateSoakPass(true, 1000, 290f, 300f, false, 0, 0f, 0.001f, out _), Is.False);
+            Assert.That(NetworkSessionController.EvaluateSoakPass(true, 18000, 300f, 300f, true, 0, 0f, 0.001f, out _), Is.False);
+            Assert.That(NetworkSessionController.EvaluateSoakPass(true, 18000, 300f, 300f, false, 1, 0f, 0.001f, out _), Is.False);
+            Assert.That(NetworkSessionController.EvaluateSoakPass(true, 18000, 300f, 300f, false, 0, 0.02f, 0.001f, out _), Is.False);
+            Assert.That(NetworkSessionController.EvaluateSoakPass(true, 18000, 300.01f, 300f, false, 0, 0.0f, 0.001f, out string reason), Is.True);
+            Assert.That(reason, Is.Empty);
+        }
+
+        [Test]
+        public void NetworkSession_ShouldWaitForAllPeersBeforeShutdown_OnlyExemptsHostInHostShutdown()
+        {
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("host-shutdown", NetworkSessionRole.Host), Is.False);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("HOST-SHUTDOWN", NetworkSessionRole.Host), Is.False);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("host-shutdown", NetworkSessionRole.Client), Is.True);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("soak", NetworkSessionRole.Host), Is.True);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("soak", NetworkSessionRole.Client), Is.True);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("collision-3way", NetworkSessionRole.Host), Is.True);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown("none", NetworkSessionRole.Client), Is.True);
+            Assert.That(NetworkSessionController.ShouldWaitForAllPeersBeforeShutdown(null, NetworkSessionRole.Host), Is.True);
+        }
+
+        [Test]
+        public void NetworkTestScene_ThreePlayerConfigAndDistinctSpawns_AreValid()
+        {
+            Scene prev = SceneManager.GetActiveScene();
+            Scene opened = EditorSceneManager.OpenScene(NetworkTestSetup.NetworkTestScenePath, OpenSceneMode.Additive);
+            try
+            {
+                NetworkSessionController session = FindInScene<NetworkSessionController>(opened);
+                Assert.That(session, Is.Not.Null);
+                Assert.That(session.MaxPlayers, Is.EqualTo(3));
+
+                var so = new SerializedObject(session);
+                SerializedProperty spawnsProp = so.FindProperty("spawnPositions");
+                Assert.That(spawnsProp.arraySize, Is.EqualTo(3));
+                var cfg = new VehicleSimulationConfig
+                {
+                    footprintHalfWidth = 1.75f,
+                    footprintHalfLength = 2.55f,
+                    collisionHeight = 1.2f,
+                    collisionBoxHalfHeight = 0.6f,
+                    collisionSkin = 0.08f
+                };
+
+                var fps = new VehicleFootprint[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    fps[i] = VehicleFootprint.FromPose((ulong)(i + 1), spawnsProp.GetArrayElementAtIndex(i).vector3Value, 0f, cfg);
+                }
+
+                Assert.That(spawnsProp.GetArrayElementAtIndex(2).vector3Value, Is.EqualTo(new Vector3(0f, 0f, -10f)));
+                for (int a = 0; a < 3; a++)
+                {
+                    for (int b = a + 1; b < 3; b++)
+                    {
+                        Assert.That(
+                            VehicleFootprintCollision.TryComputeOverlap(fps[a], fps[b], padding: 0.35f, out _, out _),
+                            Is.False,
+                            $"Configured spawn {a} and spawn {b} overlap or violate padding.");
+                    }
+                }
+            }
+            finally
+            {
+                if (opened.IsValid() && opened != prev) EditorSceneManager.CloseScene(opened, true);
+            }
         }
 
         private static T FindInScene<T>(Scene scene) where T : Component

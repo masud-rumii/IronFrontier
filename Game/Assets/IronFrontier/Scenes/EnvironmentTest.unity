@@ -637,7 +637,7 @@ MonoBehaviour:
   inputReader: {fileID: 1369300272}
   statusText: {fileID: 407740494}
   benchmarkRunner: {fileID: 1378905356}
-  versionLabel: IronFrontier v0.04
+  versionLabel: IronFrontier v0.05
   sceneLabel: Environment Test
   showDiagnostics: 1
   diagnosticsRefreshInterval: 0.5

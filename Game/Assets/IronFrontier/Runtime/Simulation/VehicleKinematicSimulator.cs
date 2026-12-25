@@ -14,6 +14,9 @@ namespace IronFrontier.Simulation
         // Strictly-decreasing overlap tolerance (0.01 mm) for escaping near-tangency skin grazes
         // without rejecting valid rotations/moves away from another vehicle's corner.
         private const float SeparationProgressEpsilon = 0.00001f;
+        // Float-rounding tolerance (0.001 mm) permitting strictly parallel translation along a grazed
+        // skin boundary (phys == 0) without allowing any inward approach or physical penetration.
+        private const float NonWorseningEpsilon = 0.000001f;
 
         private readonly VehicleSimulationConfig _config;
         private readonly IVehicleEnvironmentProbe _probe;
@@ -302,46 +305,116 @@ namespace IronFrontier.Simulation
             IReadOnlyList<VehicleFootprint> otherVehicles)
         {
             float currentOverlap = GetDynamicOverlap(position, currentYaw, selfId, otherVehicles, out _);
+            // Only probe sub-half-degree increments when escaping an existing skin graze to avoid micro-creep on flush contacts.
+            float[] fractions = currentOverlap > 0f ? EscapeYawFractions : NormalYawFractions;
 
-            float candidateYaw = Mathf.Repeat(currentYaw + yawDelta, 360f);
-            if (!IsBlocked(position, candidateYaw) &&
-                IsFootprintInsideArena(position, candidateYaw) &&
-                IsDynamicYawAllowed(position, candidateYaw, currentOverlap, selfId, otherVehicles))
+            for (int i = 0; i < fractions.Length; i++)
             {
-                return candidateYaw;
-            }
-
-            float halfYaw = Mathf.Repeat(currentYaw + yawDelta * 0.5f, 360f);
-            if (!IsBlocked(position, halfYaw) &&
-                IsFootprintInsideArena(position, halfYaw) &&
-                IsDynamicYawAllowed(position, halfYaw, currentOverlap, selfId, otherVehicles))
-            {
-                return halfYaw;
+                float candidateYaw = Mathf.Repeat(currentYaw + yawDelta * fractions[i], 360f);
+                if (!IsBlocked(position, candidateYaw) &&
+                    IsFootprintInsideArena(position, candidateYaw) &&
+                    IsDynamicPoseTransitionAllowed(position, currentYaw, position, candidateYaw, selfId, otherVehicles, allowParallelSlide: false, out _))
+                {
+                    return candidateYaw;
+                }
             }
 
             return currentYaw;
         }
 
-        private bool IsDynamicYawAllowed(
-            Vector3 position,
+        private static readonly float[] NormalYawFractions = { 1.0f, 0.5f };
+        private static readonly float[] EscapeYawFractions = { 1.0f, 0.5f, 0.25f, 0.125f, 0.0625f };
+
+        /// <summary>
+        /// Evaluates every neighbor individually so escaping or sliding parallel along one vehicle
+        /// is never blocked merely because a second neighbor holds a larger constant skin overlap.
+        /// Physical penetration (padding = 0) is never permitted to start or worsen.
+        /// </summary>
+        private bool IsDynamicPoseTransitionAllowed(
+            Vector3 startPos,
+            float startYaw,
+            Vector3 candidatePos,
             float candidateYaw,
-            float currentOverlap,
             ulong selfId,
-            IReadOnlyList<VehicleFootprint> otherVehicles)
+            IReadOnlyList<VehicleFootprint> otherVehicles,
+            bool allowParallelSlide,
+            out Vector3 worstBlockingNormal)
         {
+            worstBlockingNormal = Vector3.zero;
             if (otherVehicles == null || otherVehicles.Count == 0)
             {
                 return true;
             }
 
-            float candidateOverlap = GetDynamicOverlap(position, candidateYaw, selfId, otherVehicles, out _);
-            if (candidateOverlap <= 0f)
+            VehicleFootprint startFp = VehicleFootprint.FromPose(selfId, startPos, startYaw, _config);
+            VehicleFootprint candFp = VehicleFootprint.FromPose(selfId, candidatePos, candidateYaw, _config);
+            bool blocked = false;
+            float worstPenalty = 0f;
+
+            for (int i = 0; i < otherVehicles.Count; i++)
             {
-                return true;
+                VehicleFootprint other = otherVehicles[i];
+                if (other.Id == selfId)
+                {
+                    continue;
+                }
+
+                bool hasStartPhys = VehicleFootprintCollision.TryComputeOverlap(startFp, other, 0f, out float startPhys, out _);
+                bool hasCandPhys = VehicleFootprintCollision.TryComputeOverlap(candFp, other, 0f, out float candPhys, out Vector3 physNormal);
+                if (hasCandPhys && candPhys > 0f)
+                {
+                    if (!(hasStartPhys && startPhys > 0f && candPhys < startPhys - SeparationProgressEpsilon))
+                    {
+                        blocked = true;
+                        float penalty = candPhys + _config.collisionSkin;
+                        if (penalty > worstPenalty)
+                        {
+                            worstPenalty = penalty;
+                            worstBlockingNormal = physNormal;
+                        }
+
+                        continue;
+                    }
+                }
+
+                bool hasCandSkin = VehicleFootprintCollision.TryComputeOverlap(candFp, other, _config.collisionSkin, out float candSkin, out Vector3 skinNormal);
+                if (!hasCandSkin || candSkin <= 0f)
+                {
+                    continue;
+                }
+
+                bool hasStartSkin = VehicleFootprintCollision.TryComputeOverlap(startFp, other, _config.collisionSkin, out float startSkin, out _);
+                if (!hasStartSkin || startSkin <= 0f)
+                {
+                    blocked = true;
+                    if (candSkin > worstPenalty)
+                    {
+                        worstPenalty = candSkin;
+                        worstBlockingNormal = skinNormal;
+                    }
+
+                    continue;
+                }
+
+                if (candSkin < startSkin - SeparationProgressEpsilon)
+                {
+                    continue;
+                }
+
+                if (allowParallelSlide && candSkin <= startSkin + NonWorseningEpsilon)
+                {
+                    continue;
+                }
+
+                blocked = true;
+                if (candSkin > worstPenalty)
+                {
+                    worstPenalty = candSkin;
+                    worstBlockingNormal = skinNormal;
+                }
             }
 
-            // Allow rotating out of an existing penetration to avoid deadlock.
-            return currentOverlap > 0f && candidateOverlap < currentOverlap - SeparationProgressEpsilon;
+            return !blocked;
         }
 
         private float GetDynamicOverlap(
@@ -476,7 +549,7 @@ namespace IronFrontier.Simulation
             IReadOnlyList<VehicleFootprint> otherVehicles)
         {
             float totalDist = desiredDelta.magnitude;
-            if (totalDist <= 0.0001f)
+            if (totalDist <= 0.000001f)
             {
                 return startPos;
             }
@@ -488,61 +561,73 @@ namespace IronFrontier.Simulation
 
             for (int i = 0; i < subSteps; i++)
             {
-                float startOverlap = GetDynamicOverlap(currentPos, yawDegrees, selfId, otherVehicles, out _);
                 Vector3 candidatePos = currentPos + stepDelta;
-                float candidateOverlap = GetDynamicOverlap(candidatePos, yawDegrees, selfId, otherVehicles, out Vector3 sepNormal);
-
-                if (candidateOverlap <= 0f)
+                if (IsDynamicPoseTransitionAllowed(currentPos, yawDegrees, candidatePos, yawDegrees, selfId, otherVehicles, allowParallelSlide: true, out Vector3 sepNormal))
                 {
                     currentPos = candidatePos;
                     continue;
                 }
 
-                // Initial penetration recovery: permit moves that strictly increase separation.
-                if (startOverlap > 0f && candidateOverlap < startOverlap - SeparationProgressEpsilon)
+                // Binary-search flush along the valid partial portion (even if already grazing one neighbor while approaching another).
+                float lo = 0f;
+                float hi = 1f;
+                for (int b = 0; b < 6; b++)
                 {
-                    currentPos = candidatePos;
-                    continue;
-                }
-
-                // Binary-search flush against the blocking vehicle footprint so hulls never overlap or bounce.
-                if (startOverlap <= 0f)
-                {
-                    float lo = 0f;
-                    float hi = 1f;
-                    for (int b = 0; b < 6; b++)
+                    float mid = (lo + hi) * 0.5f;
+                    Vector3 probePos = currentPos + stepDelta * mid;
+                    if (IsDynamicPoseTransitionAllowed(currentPos, yawDegrees, probePos, yawDegrees, selfId, otherVehicles, allowParallelSlide: true, out _))
                     {
-                        float mid = (lo + hi) * 0.5f;
-                        Vector3 probePos = currentPos + stepDelta * mid;
-                        if (GetDynamicOverlap(probePos, yawDegrees, selfId, otherVehicles, out _) <= 0f)
-                        {
-                            lo = mid;
-                        }
-                        else
-                        {
-                            hi = mid;
-                        }
+                        lo = mid;
                     }
+                    else
+                    {
+                        hi = mid;
+                    }
+                }
 
+                if (lo > 0f)
+                {
                     currentPos += stepDelta * lo;
                 }
 
                 // Attempt gentle tangential slide along the contact face if clear of both dynamic and static obstacles.
-                Vector3 remaining = stepDelta * (subSteps - i);
+                Vector3 remaining = stepDelta * (subSteps - i - lo);
                 sepNormal.y = 0f;
                 if (sepNormal.sqrMagnitude > 0.0001f)
                 {
                     sepNormal.Normalize();
                     Vector3 slideDelta = Vector3.ProjectOnPlane(remaining, sepNormal);
                     slideDelta.y = 0f;
-                    if (slideDelta.sqrMagnitude > 0.0001f)
+                    if (slideDelta.sqrMagnitude > 0.000001f)
                     {
                         Vector3 staticSlide = MoveWithStaticObstacleSweep(currentPos, yawDegrees, slideDelta);
-                        float slideStartOverlap = GetDynamicOverlap(currentPos, yawDegrees, selfId, otherVehicles, out _);
-                        float slideEndOverlap = GetDynamicOverlap(staticSlide, yawDegrees, selfId, otherVehicles, out _);
-                        if (slideEndOverlap <= 0f || (slideStartOverlap > 0f && slideEndOverlap < slideStartOverlap - SeparationProgressEpsilon))
+                        if (IsDynamicPoseTransitionAllowed(currentPos, yawDegrees, staticSlide, yawDegrees, selfId, otherVehicles, allowParallelSlide: true, out _))
                         {
                             currentPos = staticSlide;
+                        }
+                        else
+                        {
+                            Vector3 actualSlideDelta = staticSlide - currentPos;
+                            float slo = 0f;
+                            float shi = 1f;
+                            for (int b = 0; b < 6; b++)
+                            {
+                                float mid = (slo + shi) * 0.5f;
+                                Vector3 slideProbe = currentPos + actualSlideDelta * mid;
+                                if (IsDynamicPoseTransitionAllowed(currentPos, yawDegrees, slideProbe, yawDegrees, selfId, otherVehicles, allowParallelSlide: true, out _))
+                                {
+                                    slo = mid;
+                                }
+                                else
+                                {
+                                    shi = mid;
+                                }
+                            }
+
+                            if (slo > 0f)
+                            {
+                                currentPos = MoveWithStaticObstacleSweep(currentPos, yawDegrees, actualSlideDelta * slo);
+                            }
                         }
                     }
                 }

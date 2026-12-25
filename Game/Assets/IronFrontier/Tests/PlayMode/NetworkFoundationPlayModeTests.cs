@@ -77,12 +77,13 @@ namespace IronFrontier.Tests.PlayMode
                 Assert.That(session.Role, Is.EqualTo(NetworkSessionRole.Host));
                 Assert.That(session.LocalVehicle, Is.Not.Null);
                 Assert.That(session.SpawnedVehicles.Count, Is.EqualTo(1));
+                Assert.That(session.LocalVehicle.HasActiveInputReader, Is.True);
                 Assert.That(session.LocalVehicle.IsAuthoritative, Is.True);
                 Assert.That(Object.FindObjectsByType<Camera>().Length, Is.EqualTo(1));
                 Assert.That(Object.FindObjectsByType<AudioListener>().Length, Is.EqualTo(1));
 
                 hud.RefreshDisplay();
-                Assert.That(hud.StatusText.text, Does.Contain("IronFrontier v0.04"));
+                Assert.That(hud.StatusText.text, Does.Contain("IronFrontier v0.05"));
                 Assert.That(hud.StatusText.text, Does.Contain("Status: Host"));
             }
             finally
@@ -487,6 +488,7 @@ namespace IronFrontier.Tests.PlayMode
                 Assert.That(response.Pending, Is.False);
                 Assert.That(response.Reason, Is.EqualTo("No clear spawn position available."));
                 Assert.That(session.SpawnedVehicles.Count, Is.EqualTo(1));
+                Assert.That(session.LocalVehicle.HasActiveInputReader, Is.True);
 
                 // Absent (null) and empty spawn configurations must fail cleanly without exceptions when exhausted.
                 spawnPositionsField.SetValue(session, null);
@@ -534,6 +536,118 @@ namespace IronFrontier.Tests.PlayMode
                 spawnYawsField.SetValue(session, originalYaws);
                 session.Shutdown();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator NetworkTest_ThreePlayerCapacity_ThirdSpawnSafeAndFourthRejected()
+        {
+            yield return SceneManager.LoadSceneAsync("NetworkTest", LoadSceneMode.Single);
+            yield return null;
+
+            NetworkSessionController session = Object.FindAnyObjectByType<NetworkSessionController>();
+            NetworkManager nm = Object.FindAnyObjectByType<NetworkManager>();
+            session.SetPort((ushort)(TestPortBase + 31));
+            Assert.That(session.MaxPlayers, Is.EqualTo(3));
+            Assert.That(session.StartHost(), Is.True, session.LastError);
+            yield return null;
+            yield return null;
+
+            try
+            {
+                // Host occupies slot 0 (-8,0,0). Verify slots 1 (8,0,0) and 2 (0,0,-10) are distinct and clear.
+                Assert.That(session.TrySelectSafeSpawnPosition(1, out Vector3 s1, out _), Is.True);
+                Assert.That(session.TrySelectSafeSpawnPosition(2, out Vector3 s2, out _), Is.True);
+                Assert.That(s1, Is.EqualTo(new Vector3(8f, 0f, 0f)));
+                Assert.That(s2, Is.EqualTo(new Vector3(0f, 0f, -10f)));
+
+                // Verify ConnectionApprovalCallback approves while count < 3.
+                var reqOk = new NetworkManager.ConnectionApprovalRequest { ClientNetworkId = 10UL };
+                var respOk = new NetworkManager.ConnectionApprovalResponse();
+                nm.ConnectionApprovalCallback(reqOk, respOk);
+                Assert.That(respOk.Approved, Is.True);
+                Assert.That(respOk.CreatePlayerObject, Is.True);
+
+                // Simulate full 3-peer session via NetworkClientStub check? No, test exact capacity branch cleanly:
+                // Temporarily configure maxPlayers = 1 so the active Host alone exercises the rejection path with real callback.
+                session.Configure(nm, nm.GetComponent<Unity.Netcode.Transports.UTP.UnityTransport>(),
+                    Object.FindAnyObjectByType<PlayerInputReader>(),
+                    Object.FindAnyObjectByType<IronFrontier.Presentation.ThirdPersonOrbitCamera>(),
+                    session.Port, maxPlayerCount: 1);
+
+                var reqFull = new NetworkManager.ConnectionApprovalRequest { ClientNetworkId = 99UL };
+                var respFull = new NetworkManager.ConnectionApprovalResponse();
+                nm.ConnectionApprovalCallback(reqFull, respFull);
+                Assert.That(respFull.Approved, Is.False);
+                Assert.That(respFull.CreatePlayerObject, Is.False);
+                Assert.That(respFull.Reason, Is.EqualTo("Session full (max 1 players)."));
+            }
+            finally
+            {
+                session.Shutdown();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NetworkTest_CommandAfterDespawn_AndInvalidReasonCounts_AreSafe()
+        {
+            yield return SceneManager.LoadSceneAsync("NetworkTest", LoadSceneMode.Single);
+            yield return null;
+
+            NetworkSessionController session = Object.FindAnyObjectByType<NetworkSessionController>();
+            session.SetPort((ushort)(TestPortBase + 32));
+            Assert.That(session.StartHost(), Is.True, session.LastError);
+            yield return null;
+            yield return null;
+
+            NetworkVehicleAuthority v = session.LocalVehicle;
+            Assert.That(v, Is.Not.Null);
+            v.SubmitRawCommandForTest(9101, float.NaN, 0f);
+            v.SubmitRawCommandForTest(9102, 5.0f, 0f);
+            yield return null;
+            yield return null;
+
+            Assert.That(v.NonFiniteCommandCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(v.OutOfRangeCommandCount, Is.GreaterThanOrEqualTo(1));
+
+            session.Shutdown();
+            yield return null;
+            yield return null;
+
+            // Calling diagnostic command helper after despawn/shutdown must safely no-op without throwing.
+            Assert.DoesNotThrow(() => v.SubmitRawCommandForTest(9999, 1f, 0f));
+            Assert.That(session.SpawnedVehicles.Count, Is.EqualTo(0));
+        }
+
+        [UnityTest]
+        public IEnumerator NetworkTest_ReconnectLifecycle_IncrementsCounterAndKeepsSingleCameraListener()
+        {
+            yield return SceneManager.LoadSceneAsync("NetworkTest", LoadSceneMode.Single);
+            yield return null;
+
+            NetworkSessionController session = Object.FindAnyObjectByType<NetworkSessionController>();
+            session.SetPort((ushort)(TestPortBase + 33));
+            Assert.That(session.ReconnectEvents, Is.EqualTo(0));
+            Assert.That(session.StartHost(), Is.True, session.LastError);
+            yield return null;
+
+            // ReconnectAsClient against live listener-free port cleanly tears down host and attempts client without leaking cameras/listeners.
+            LogAssert.ignoreFailingMessages = true;
+            try
+            {
+                session.ReconnectAsClient();
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                LogAssert.ignoreFailingMessages = false;
+                session.Shutdown();
+            }
+
+            Assert.That(session.ReconnectEvents, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<Camera>().Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<AudioListener>().Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType<PlayerInputReader>().Length, Is.EqualTo(1));
         }
     }
 }

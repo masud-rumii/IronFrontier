@@ -33,12 +33,21 @@ namespace IronFrontier.Core
             if (!Application.isEditor)
             {
                 string[] args = System.Environment.GetCommandLineArgs();
-                for (int i = 0; i < args.Length - 1; i++)
+                for (int i = 0; i < args.Length; i++)
                 {
-                    if (args[i] == "-ironfrontier-scene" && !string.IsNullOrWhiteSpace(args[i + 1]))
+                    if (args[i] == "-ironfrontier-scene" && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]))
                     {
                         targetSceneName = args[i + 1];
-                        break;
+                        if (string.Equals(targetSceneName, "NetworkTest", System.StringComparison.Ordinal))
+                        {
+                            // Ensure unfocused multi-process launches transition into NetworkTest immediately
+                            // instead of blocking inside the macOS run loop after unloading Bootstrap.
+                            Application.runInBackground = true;
+                        }
+                    }
+                    else if (args[i] == "-ironfrontier-net-host" || args[i] == "-ironfrontier-net-client")
+                    {
+                        Application.runInBackground = true;
                     }
                 }
             }

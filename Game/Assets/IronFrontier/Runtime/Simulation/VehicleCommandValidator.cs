@@ -29,12 +29,22 @@ namespace IronFrontier.Simulation
         private double _rateWindowStartSeconds;
         private int _commandsInWindow;
         private int _rejectedCount;
+        private int _unauthorizedCount;
+        private int _nonFiniteCount;
+        private int _outOfRangeCount;
+        private int _staleSequenceCount;
+        private int _rateLimitedCount;
         private CommandRejectReason _lastRejectReason;
 
         public ulong ExpectedOwnerClientId => _expectedOwnerClientId;
         public bool HasAcceptedCommand => _hasAcceptedCommand;
         public uint LastAcceptedSequence => _lastAcceptedSequence;
         public int RejectedCount => _rejectedCount;
+        public int UnauthorizedCount => _unauthorizedCount;
+        public int NonFiniteCount => _nonFiniteCount;
+        public int OutOfRangeCount => _outOfRangeCount;
+        public int StaleSequenceCount => _staleSequenceCount;
+        public int RateLimitedCount => _rateLimitedCount;
         public CommandRejectReason LastRejectReason => _lastRejectReason;
         public int MaxCommandsPerSecond => _maxCommandsPerSecond;
         public double StaleInputTimeoutSeconds => _staleInputTimeoutSeconds;
@@ -58,6 +68,11 @@ namespace IronFrontier.Simulation
             _rateWindowStartSeconds = 0.0;
             _commandsInWindow = 0;
             _rejectedCount = 0;
+            _unauthorizedCount = 0;
+            _nonFiniteCount = 0;
+            _outOfRangeCount = 0;
+            _staleSequenceCount = 0;
+            _rateLimitedCount = 0;
             _lastRejectReason = CommandRejectReason.None;
         }
 
@@ -121,6 +136,25 @@ namespace IronFrontier.Simulation
         private bool Reject(CommandRejectReason rejectReason, out CommandRejectReason reason)
         {
             _rejectedCount++;
+            switch (rejectReason)
+            {
+                case CommandRejectReason.UnauthorizedOwner:
+                    _unauthorizedCount++;
+                    break;
+                case CommandRejectReason.NonFiniteValue:
+                    _nonFiniteCount++;
+                    break;
+                case CommandRejectReason.OutOfRange:
+                    _outOfRangeCount++;
+                    break;
+                case CommandRejectReason.StaleOrDuplicateSequence:
+                    _staleSequenceCount++;
+                    break;
+                case CommandRejectReason.RateLimited:
+                    _rateLimitedCount++;
+                    break;
+            }
+
             _lastRejectReason = rejectReason;
             reason = rejectReason;
             return false;

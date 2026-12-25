@@ -32,3 +32,5 @@ Controls are defined in `Game/Assets/IronFrontier/Settings/IronFrontierInput.inp
 | **Host / Client / Disconnect** | Session buttons | Starts loopback Host (`127.0.0.1:7777`), connects as loopback Client, or disconnects cleanly. Cursor stays unlocked while disconnected or paused. |
 
 When an application window loses focus, held movement clears and sends neutral commands so only that player stops; an unfocused Host continues simulating connected remote clients.
+
+In IF-005 (`v0.05`, accepted for macOS loopback scope), `NetworkTest` supports up to `3` loopback players (`127.0.0.1:7777`, spawns `(-8,0,0)`, `(8,0,0)`, `(0,0,-10)`): local vehicle is olive green, remote peers are slate-blue and muted-amber. If two vehicles are flush face-to-face (`0.08 m` skin gap), in-place turning legitimately clips the rectangular corner arc (`3.093 m > 2.55 m`); hold `S` (or `S+A` / `S+D`) to reverse briefly until the corner clears, then turn and drive normally. Development diagnostic CLI flags (`-ironfrontier-net-probe-rogue-rpc`, `-ironfrontier-net-probe-invalid-cmd`) are compiled out of non-development builds and are not exposed in gameplay UI.

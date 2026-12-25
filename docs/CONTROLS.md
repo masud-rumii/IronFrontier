@@ -20,4 +20,15 @@ Controls are defined in `Game/Assets/IronFrontier/Settings/IronFrontierInput.inp
 - **Focus regained while a movement key is still held:** Movement stays suppressed until the key is released and pressed again, preventing stuck movement after switching applications.
 
 ## Scope Note
-`PlaceholderTestTarget` movement is intentionally temporary for IF-002 camera testing only. Real vehicle physics, turret rotation, and combat controls are deferred to Phase 2+.
+`PlaceholderTestTarget` and `TerrainPlaceholderTarget` / `NetworkVehicleAuthority` movement are intentionally temporary for Phase 1 camera, terrain, and networking verification. Real vehicle physics, turret rotation, and combat controls are deferred to Phase 2+.
+
+## IF-004 Network Test Controls (`NetworkTest.unity`)
+| Control | Action | Behavior |
+|---|---|---|
+| **WASD / Arrow keys** | Drive / Turn | Submits normalized throttle & steer commands (`30 Hz` + immediate neutral on release/pause/focus loss) to the server-authoritative `NetworkVehicleAuthority`. Controls **only** the local player's owned vehicle. |
+| **Mouse movement** | Orbit | Orbits the local player's `ThirdPersonOrbitCamera` independently of hull rotation. |
+| **Scroll wheel** | Zoom | Zooms camera distance smoothly (`4–16 m`). |
+| **Escape** | Toggle local pause / cursor | Unlocks cursor so HUD buttons are clickable and pauses **local input only** — does **not** set `Time.timeScale = 0` or pause the authoritative server session. |
+| **Host / Client / Disconnect** | Session buttons | Starts loopback Host (`127.0.0.1:7777`), connects as loopback Client, or disconnects cleanly. Cursor stays unlocked while disconnected or paused. |
+
+When an application window loses focus, held movement clears and sends neutral commands so only that player stops; an unfocused Host continues simulating connected remote clients.

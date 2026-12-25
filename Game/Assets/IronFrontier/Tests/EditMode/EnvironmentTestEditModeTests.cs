@@ -171,7 +171,7 @@ namespace IronFrontier.Tests.EditMode
 
                 MinimalStatusHud hud = FindComponent<MinimalStatusHud>(opened);
                 Assert.That(hud.ShowDiagnostics, Is.True);
-                Assert.That(hud.VersionLabel, Is.EqualTo("IronFrontier v0.03"));
+                Assert.That(hud.VersionLabel, Is.EqualTo("IronFrontier v0.04"));
                 Assert.That(hud.SceneLabel, Is.EqualTo("Environment Test"));
 
                 GameObject structures = FindRoot(opened, "EnvironmentStructures");

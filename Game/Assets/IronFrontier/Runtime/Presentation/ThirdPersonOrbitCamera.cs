@@ -9,6 +9,7 @@ namespace IronFrontier.Presentation
     /// Never rotates or moves the target transform. Mouse delta and scroll wheel are not
     /// multiplied by Time.deltaTime. Avoids per-frame heap allocations.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Camera))]
     public sealed class ThirdPersonOrbitCamera : MonoBehaviour
@@ -357,6 +358,12 @@ namespace IronFrontier.Presentation
             {
                 _smoothedPivot = cameraTarget.position;
                 _pivotInitialized = true;
+            }
+
+            // Preserve the scene's configured overview pose while no target is bound (e.g. Disconnected / Connecting).
+            if (!_pivotInitialized && cameraTarget == null)
+            {
+                return;
             }
 
             Vector3 pivot = _smoothedPivot;

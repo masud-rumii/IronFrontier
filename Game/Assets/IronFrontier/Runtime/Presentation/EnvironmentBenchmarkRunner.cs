@@ -69,6 +69,10 @@ namespace IronFrontier.Presentation
         public long gcTotalMemoryBytes;
         public long lastDrawCalls;
         public long lastTriangles;
+        public bool drawCallsAvailable;
+        public bool trianglesAvailable;
+        public int validDrawCallSamples;
+        public int validTriangleSamples;
         public bool countersSupported;
         public string screenshotPath;
         public string reportJsonPath;
@@ -150,6 +154,8 @@ namespace IronFrontier.Presentation
         private ProfilerRecorder _trianglesRecorder;
         private long _lastDrawCalls = -1;
         private long _lastTriangles = -1;
+        private int _validDrawCallSamples;
+        private int _validTriangleSamples;
         private bool _countersSupported;
 
         private BenchmarkReportData _lastReport;
@@ -262,6 +268,10 @@ namespace IronFrontier.Presentation
             target.SnapToGroundImmediate();
             orbitCamera.SetPoseDirect(0f, 25f, 10f);
 
+            _lastDrawCalls = -1;
+            _lastTriangles = -1;
+            _validDrawCallSamples = 0;
+            _validTriangleSamples = 0;
             StartProfilerRecorders();
             Debug.Log($"[IronFrontier.Benchmark] Started route='{routeId}' seed={terrainSeed} warmup={warmupDurationSeconds:F1}s measure={measuredDurationSeconds:F1}s.");
         }
@@ -540,8 +550,12 @@ namespace IronFrontier.Presentation
                 totalAllocatedMemoryBytes = Profiler.GetTotalAllocatedMemoryLong(),
                 totalReservedMemoryBytes = Profiler.GetTotalReservedMemoryLong(),
                 gcTotalMemoryBytes = GC.GetTotalMemory(false),
-                lastDrawCalls = _lastDrawCalls,
-                lastTriangles = _lastTriangles,
+                lastDrawCalls = _validDrawCallSamples > 0 ? _lastDrawCalls : -1,
+                lastTriangles = _validTriangleSamples > 0 ? _lastTriangles : -1,
+                drawCallsAvailable = _validDrawCallSamples > 0,
+                trianglesAvailable = _validTriangleSamples > 0,
+                validDrawCallSamples = _validDrawCallSamples,
+                validTriangleSamples = _validTriangleSamples,
                 countersSupported = _countersSupported
             };
 
@@ -691,8 +705,10 @@ namespace IronFrontier.Presentation
             csv.Append("maxFrameTimeMs,").AppendLine(report.maxFrameTimeMs.ToString("F3", CultureInfo.InvariantCulture));
             csv.Append("p99FrameTimeMs,").AppendLine(report.p99FrameTimeMs.ToString("F3", CultureInfo.InvariantCulture));
             csv.Append("onePercentLowFps,").AppendLine(report.onePercentLowFps.ToString("F2", CultureInfo.InvariantCulture));
-            csv.Append("lastDrawCalls,").Append(report.lastDrawCalls).AppendLine();
-            csv.Append("lastTriangles,").Append(report.lastTriangles).AppendLine();
+            csv.Append("lastDrawCalls,").Append(report.drawCallsAvailable ? report.lastDrawCalls.ToString(CultureInfo.InvariantCulture) : "UNAVAILABLE").AppendLine();
+            csv.Append("lastTriangles,").Append(report.trianglesAvailable ? report.lastTriangles.ToString(CultureInfo.InvariantCulture) : "UNAVAILABLE").AppendLine();
+            csv.Append("drawCallsAvailable,").Append(report.drawCallsAvailable).AppendLine();
+            csv.Append("trianglesAvailable,").Append(report.trianglesAvailable).AppendLine();
             File.WriteAllText(csvPath, csv.ToString(), Encoding.UTF8);
         }
 
@@ -750,12 +766,22 @@ namespace IronFrontier.Presentation
         {
             if (_drawCallsRecorder.Valid)
             {
-                _lastDrawCalls = _drawCallsRecorder.LastValue;
+                long val = _drawCallsRecorder.LastValue;
+                if (val > 0)
+                {
+                    _lastDrawCalls = val;
+                    _validDrawCallSamples++;
+                }
             }
 
             if (_trianglesRecorder.Valid)
             {
-                _lastTriangles = _trianglesRecorder.LastValue;
+                long val = _trianglesRecorder.LastValue;
+                if (val > 0)
+                {
+                    _lastTriangles = val;
+                    _validTriangleSamples++;
+                }
             }
         }
 

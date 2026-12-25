@@ -637,7 +637,7 @@ MonoBehaviour:
   inputReader: {fileID: 1369300272}
   statusText: {fileID: 407740494}
   benchmarkRunner: {fileID: 1378905356}
-  versionLabel: IronFrontier v0.03
+  versionLabel: IronFrontier v0.04
   sceneLabel: Environment Test
   showDiagnostics: 1
   diagnosticsRefreshInterval: 0.5
@@ -7142,6 +7142,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 768
   moveSpeed: 8
+  reverseSpeed: 5.5
+  rotationSpeedDegreesPerSecond: 60
   arenaMin: {x: 0, y: 0}
   arenaMax: {x: 256, y: 256}
   boundaryMargin: 4
@@ -7149,6 +7151,7 @@ MonoBehaviour:
   footprintHalfWidth: 1.55
   footprintHalfLength: 2.25
   collisionHeight: 1.2
+  collisionBoxHalfHeight: 0.6
   collisionSkin: 0.08
   maxTraversableSlopeDegrees: 36
   walkableNormalMinY: 0.809017

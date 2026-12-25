@@ -4,6 +4,7 @@
     "references": [
         "IronFrontier.Runtime.Core",
         "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Simulation",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

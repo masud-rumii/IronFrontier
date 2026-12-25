@@ -162,3 +162,25 @@ XDG_CACHE_HOME="$HOME/Library/Caches" \
   -ironfrontier-benchmark-quit \
   -logFile "$(pwd)/Game/Logs/if003-benchmark-1080p-final.log"
 ```
+
+## IF-004 Networking Packages, Scene, and Dual-Process Commands
+See [NETWORKING.md](NETWORKING.md) for the full architecture, wire DTOs, tick rates, and loopback security configuration.
+
+- **Added manifest dependencies (total locked packages: `57 → 64`):**
+  - `com.unity.netcode.gameobjects`: `3.2.1` (registry, bundled with Unity `6000.7.1f1`)
+  - `com.unity.transport`: `6.7.0` (builtin)
+  - Transitive vendor prerequisites: `com.unity.netcode 7.2.0`, `com.unity.entities 6.7.0` (no project ECS authored), `com.unity.mathematics 1.4.0`, `com.unity.modules.hierarchy 1.0.0`, `com.unity.scriptablebuildpipeline 4.0.3`.
+- **Build Settings order:** `[0] Bootstrap.unity` → `[1] FoundationTest.unity` → `[2] EnvironmentTest.unity` (default standalone target) → `[3] NetworkTest.unity`.
+- **Editor menu:** `IronFrontier -> Networking -> Configure Network Test (IF-004)` (idempotent).
+- **Bundle version:** `0.04` (`ProjectSettings.asset`).
+- **Standalone scene override:** pass `-ironfrontier-scene NetworkTest` alongside `-ironfrontier-net-host` or `-ironfrontier-net-client` (loopback `127.0.0.1:7777` only; see [NETWORKING.md](NETWORKING.md#8-running-two-standalone-macos-instances-host--client)).
+
+```bash
+# IF-004 idempotent setup + compile check
+XDG_CACHE_HOME="$HOME/Library/Caches" \
+  "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity" \
+  -batchmode -nographics -quit \
+  -projectPath "$(pwd)/Game" \
+  -executeMethod IronFrontier.Editor.NetworkTestSetup.ConfigureAndVerify \
+  -logFile "$(pwd)/Game/Logs/if004-idempotency.log"
+```

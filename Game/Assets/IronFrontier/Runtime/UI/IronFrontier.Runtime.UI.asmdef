@@ -4,7 +4,10 @@
     "references": [
         "IronFrontier.Runtime.Core",
         "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Simulation",
         "IronFrontier.Runtime.Presentation",
+        "IronFrontier.Runtime.Networking",
+        "Unity.Netcode.Runtime",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

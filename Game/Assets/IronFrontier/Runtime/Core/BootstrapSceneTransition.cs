@@ -29,6 +29,20 @@ namespace IronFrontier.Core
                 return;
             }
 
+            // Optional explicit standalone scene override (e.g. -ironfrontier-scene NetworkTest).
+            if (!Application.isEditor)
+            {
+                string[] args = System.Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length - 1; i++)
+                {
+                    if (args[i] == "-ironfrontier-scene" && !string.IsNullOrWhiteSpace(args[i + 1]))
+                    {
+                        targetSceneName = args[i + 1];
+                        break;
+                    }
+                }
+            }
+
             LoadTargetScene();
         }
 

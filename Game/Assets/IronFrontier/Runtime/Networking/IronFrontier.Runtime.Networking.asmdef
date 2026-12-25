@@ -1,0 +1,22 @@
+{
+    "name": "IronFrontier.Runtime.Networking",
+    "rootNamespace": "IronFrontier.Networking",
+    "references": [
+        "IronFrontier.Runtime.Core",
+        "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Simulation",
+        "IronFrontier.Runtime.Presentation",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

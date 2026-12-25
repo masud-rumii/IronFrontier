@@ -8,8 +8,12 @@
         "Unity.InputSystem.TestFramework",
         "IronFrontier.Runtime.Core",
         "IronFrontier.Runtime.Input",
+        "IronFrontier.Runtime.Simulation",
         "IronFrontier.Runtime.Presentation",
+        "IronFrontier.Runtime.Networking",
         "IronFrontier.Runtime.UI",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
         "Unity.RenderPipelines.Universal.Runtime",
         "UnityEngine.UI"
     ],

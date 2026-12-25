@@ -345,7 +345,7 @@ namespace IronFrontier.Tests.PlayMode
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(panelRect);
 
-            Assert.That(statusText.text, Does.Contain("IronFrontier v0.03"));
+            Assert.That(statusText.text, Does.Contain("IronFrontier v0.04"));
             Assert.That(statusText.text, Does.Contain("Environment Test"));
             Assert.That(statusText.text, Does.Contain("F9: Start | F10: Cancel"));
             Assert.That(panelRect.rect.width, Is.GreaterThanOrEqualTo(statusText.preferredWidth + layoutGroup.padding.horizontal - 0.5f));
@@ -883,7 +883,13 @@ namespace IronFrontier.Tests.PlayMode
             target.SnapToGroundImmediate();
             cam.ResetView();
             cam.SetPoseDirect(yawDegrees: 35f, elevationDegrees: 22f, distance: 10f);
-            yield return null;
+            // Allow camera zoom SmoothDamp to settle completely (independent of headless FPS).
+            float settleElapsed = 0f;
+            while (settleElapsed < 0.8f)
+            {
+                settleElapsed += Time.deltaTime;
+                yield return null;
+            }
 
             float camYawBefore = cam.YawDegrees;
             float camElevBefore = cam.ElevationDegrees;

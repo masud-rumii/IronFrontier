@@ -45,7 +45,9 @@ namespace IronFrontier.Core
                             Application.runInBackground = true;
                         }
                     }
-                    else if (args[i] == "-ironfrontier-net-host" || args[i] == "-ironfrontier-net-client")
+                    else if (args[i] == "-ironfrontier-net-host" || args[i] == "-ironfrontier-net-client" ||
+                             args[i] == "-ironfrontier-tracked-bench" || args[i] == "-ironfrontier-tracked-trace" ||
+                             args[i] == "-ironfrontier-tracked-handling" || args[i] == "-ironfrontier-tracked-shots")
                     {
                         Application.runInBackground = true;
                     }

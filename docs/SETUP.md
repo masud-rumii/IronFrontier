@@ -191,3 +191,27 @@ XDG_CACHE_HOME="$HOME/Library/Caches" \
 - **Three-process network smoke harness:** `./scripts/run_if005_net_smoke.sh <3player-soak|collision-3way|rogue-and-invalid-rpc|disconnect-reconnect|host-shutdown|4th-client-rejected>` (supports `--port`, `--out-dir`, `--duration`). Uses coordinated `ready-*` / `go.signal` / `measure-start.signal` / `done-*` barriers (all peers except Host in `host-shutdown` wait for all `done-*.json` signals before tearing down), verifies exit code `0` on every launched process (including `host-shutdown` and `client3` in `4th-client-rejected`), validates strict JSON schema/types/finiteness, enforces scenario-specific expected disconnect counts, and passes `-ironfrontier-net-quit-on-disconnect` to `client3`.
 - **Windows Build Support (`6000.7.1f1` `modules.json`):** Requires `windows-mono` (`Windows Build Support (Mono)`, `421 MB` download / `1,059 MB` installed; not `windows-coreclr` or `windows-server`). Currently **not installed**; installing it on macOS requires separate owner authorization and enables cross-compilation only (Windows runtime verification requires a compatible Windows x64 host/VM). Note: unused `WebGLSupport` occupies `6.5G` in `PlaybackEngines` (do not delete without owner approval).
 - **Standalone benchmark path note:** Unity macOS standalone apps run with `cwd = Game/Builds/macOS/`, so pass an **absolute** path to `-ironfrontier-benchmark-output` and `-logFile` when running offline benchmarks directly.
+
+## IF-006 / v0.10 Tracked Vehicle Scene & Launch Commands
+- **Build Settings order:** `[0] Bootstrap.unity` → `[1] FoundationTest.unity` → `[2] EnvironmentTest.unity` *(default standalone startup preserved)* → `[3] NetworkTest.unity` *(legacy kinematic multiplayer preserved)* → `[4] VehicleDynamicsTest.unity` *(opt-in via `-ironfrontier-scene VehicleDynamicsTest`)*.
+- **Editor menu:** `IronFrontier -> Vehicles -> Configure Vehicle Dynamics Test (IF-006)` (idempotent).
+- **Bundle version:** `0.10` (`DesktopBuildPipeline.cs` / `CFBundleShortVersionString`); legacy HUD labels on `EnvironmentTest` / `NetworkTest` remain `v0.05` intentionally so all `91` Phase 1 tests pass unchanged.
+
+```bash
+# Launch standalone VehicleDynamicsTest (1920x1080 windowed)
+Game/Builds/macOS/IronFrontier.app/Contents/MacOS/IronFrontier \
+  -screen-width 1920 -screen-height 1080 -screen-fullscreen 0 \
+  -ironfrontier-scene VehicleDynamicsTest \
+  -logFile "$(pwd)/Game/Logs/if006/manual-vehicle.log"
+
+# Run opt-in handling metrics + 1/3/10-vehicle offline benchmark
+Game/Builds/macOS/IronFrontier.app/Contents/MacOS/IronFrontier \
+  -ironfrontier-scene VehicleDynamicsTest \
+  -ironfrontier-tracked-bench \
+  -ironfrontier-tracked-width 1920 -ironfrontier-tracked-height 1080 \
+  -ironfrontier-tracked-output "$(pwd)/Game/Logs/if006/tracked" \
+  -ironfrontier-tracked-quit \
+  -logFile "$(pwd)/Game/Logs/if006/tracked/tracked-bench.log"
+```
+
+- **Unity `6000.7.1f1` `SerializationBackendV2` note:** Every `MonoBehaviour` class must live in its own `.cs` file matching its class name (`TrackedSurfaceTag.cs`); co-locating a `MonoBehaviour` inside another script caused a standalone Player `level4` out-of-bounds read crash (Editor PlayMode passed).

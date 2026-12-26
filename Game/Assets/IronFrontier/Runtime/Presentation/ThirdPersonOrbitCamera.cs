@@ -158,6 +158,11 @@ namespace IronFrontier.Presentation
             _externalControlActive = active;
         }
 
+        public void SetFollowSmoothTime(float smoothTime)
+        {
+            followSmoothTime = Mathf.Max(0f, smoothTime);
+        }
+
         public void SetPoseDirect(float yawDegrees, float elevationDegrees, float distance)
         {
             _yawDegrees = NormalizeYaw(yawDegrees);

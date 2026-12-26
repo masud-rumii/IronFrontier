@@ -34,3 +34,15 @@ Controls are defined in `Game/Assets/IronFrontier/Settings/IronFrontierInput.inp
 When an application window loses focus, held movement clears and sends neutral commands so only that player stops; an unfocused Host continues simulating connected remote clients.
 
 In IF-005 (`v0.05`, accepted for macOS loopback scope), `NetworkTest` supports up to `3` loopback players (`127.0.0.1:7777`, spawns `(-8,0,0)`, `(8,0,0)`, `(0,0,-10)`): local vehicle is olive green, remote peers are slate-blue and muted-amber. If two vehicles are flush face-to-face (`0.08 m` skin gap), in-place turning legitimately clips the rectangular corner arc (`3.093 m > 2.55 m`); hold `S` (or `S+A` / `S+D`) to reverse briefly until the corner clears, then turn and drive normally. Development diagnostic CLI flags (`-ironfrontier-net-probe-rogue-rpc`, `-ironfrontier-net-probe-invalid-cmd`) are compiled out of non-development builds and are not exposed in gameplay UI.
+
+## IF-006 Tracked Vehicle Controls (`VehicleDynamicsTest.unity`, `v0.10`)
+| Control | Action | Behavior |
+|---|---|---|
+| **W / Up** | Throttle forward | Accelerates up to `45 km/h` (`12.5 m/s`) using mass/power/traction curve; brakes first if reversing. |
+| **S / Down** | Brake / reverse | Service-brakes when moving forward (`> 0.25 m/s` on flat/downhill), then reverses up to `18 km/h` (`5.0 m/s`). |
+| **A / D (Left / Right)** | Differential steering | Counter-rotates tracks in place (neutral turn, `~46 deg/s` dry gravel); feathers/brakes inner track proportionally at speed for wider arcs. |
+| **Release W / S** | Neutral coast | Preserves momentum under rolling resistance and aerodynamic drag; traction-limited parking hold engages below `0.25 m/s`. |
+| **Space** | Service brake *(tracked-only)* | Applies full service brake (`260 kN`, clamped by surface grip) without modifying legacy scenes. |
+| **R** | Reset *(dev-only)* | Resets authoritative pose, velocities, input, suspension history, and camera target to spawn. |
+| **Mouse / Scroll** | Orbit / Zoom | Independent smoothed orbit & zoom (`4–16 m`). |
+| **Escape** | Pause / Resume | Freezes tracked simulation cleanly and resets accumulator so resume never jumps. |

@@ -92,7 +92,7 @@ namespace IronFrontier.Editor
         {
             PlayerSettings.companyName = "IronFrontier";
             PlayerSettings.productName = "IronFrontier";
-            PlayerSettings.bundleVersion = "0.10";
+            PlayerSettings.bundleVersion = "0.12";
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = DefaultWindowWidth;
             PlayerSettings.defaultScreenHeight = DefaultWindowHeight;

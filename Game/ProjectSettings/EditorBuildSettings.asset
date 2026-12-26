@@ -20,5 +20,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/IronFrontier/Scenes/VehicleDynamicsTest.unity
     guid: 6b7f326d2cd4e4b9690049e4294ab6ca
+  - enabled: 1
+    path: Assets/IronFrontier/Scenes/TrackedNetworkTest.unity
+    guid: 00395dcfad96844d2b554f49a31df8e8
+  - enabled: 1
+    path: Assets/IronFrontier/Scenes/TrackedAimTest.unity
+    guid: 86551f73c2c574345b6efae33da3050f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

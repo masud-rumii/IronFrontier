@@ -36,8 +36,8 @@ flowchart LR
 | Milestone | Version | Scope |
 |---|---|---|
 | **IF-006** *(accepted)* | `v0.10` | Custom tracked vehicle dynamics & suspension (`VehicleDynamicsTest` at index `4`), `111/111` tests, integrated `30 s` `10v` rendered bench `453.65 FPS` (`0.3384 ms`/tick, `0 B` sim/pres GC), `6/6` legacy `NetworkTest` regressions, ADR-012 `accepted` |
-| **IF-007** *(next — planning only)* | `v0.12` | Independent turret yaw, barrel elevation, aiming camera modes, server-authoritative aim state, and **actual three-player tracked-vehicle network integration** in a **separate tracked-vehicle networking scene** (`NetworkTest` preserved frozen) |
-| **IF-008** *(future)* | `v0.14` | Approved free/CC0 realistic tank asset sourcing (`ASSET_REGISTER.csv`), import/rigging/LOD/PBR pipeline, animated tracks and wheels |
+| **IF-007** *(accepted)* | `v0.12` | Independent turret yaw (`30°/s`), barrel elevation (`12°/s`, `-8°..+20°`, coordinated rear-deck `-2°`), aiming camera & refined dual-reticle HUD, offline `[6] TrackedAimTest`, separate 3-player `[5] TrackedNetworkTest` (`21 B` / `61 B`, reserved flags rejected), **`132/132` tests**, `6/6` tracked + `6/6` legacy net PASS, ADR-013 `accepted`, tag `v0.12` |
+| **IF-008** *(next — planning only)* | `v0.14` | Approved free/CC0 realistic tank asset sourcing (`ASSET_REGISTER.csv`), import/rigging/LOD/PBR pipeline, reusable presentation binding, animated tracks and wheels |
 | **IF-009** *(future)* | `v0.16` | Engine/track/turret/suspension audio, lightweight environmental VFX, full offline + multiplayer integration, handling polish, and Phase 2 exit verification |
 
 ## 5. Initial Tank Profile (SI Units, Configurable)

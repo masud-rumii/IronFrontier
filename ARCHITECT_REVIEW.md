@@ -1,22 +1,11 @@
-# IronFrontier — IF-006 / v0.10 Final Closeout Review Package (`v0.10`)
+# Architect Review Packet — IronFrontier `v0.12` (IF-007 Final Closeout)
 
-Date: 2026-12-26 | Branch: `main` | Tag: **`v0.10`** (base `v0.05` / `f9b84c4d5750b67c71706215d0e2b65e67b5ae65`) | Unity: `6000.7.1f1` (`arm64`, Metal, standard Mono) | Host: Apple M4 Mac mini (`Mac16,10`), `16 GiB`, macOS `27.2` (`26B118`) | Status: **accepted & closed for macOS ARM64 offline scope (ADR-012 `accepted`)**
-
-## 1. Approvals & Closeout Summary
-- Initial owner playtest: **`21 PASS, 1 FAIL, 1 NOT TESTED`** | Final correction owner acceptance: **`15/15 PASS`** (`2026-12-26`).
-- Independent architect review of `IronFrontier-v0.10-ArchitectReview.zip` (`460` files, `18,873,798` B, SHA-256 `d881a9d71bd60d21be3c6a2ecf3d5e5e0b5246176f93ecdbf3abe52700084b75`) approved and archived at `docs/reviews/IF-006-ARCHITECT_REVIEW.md`.
-- Closeout fixes preserved normal accepted driving identically: slope-independent `opposingThrottle` + gravity-aware `stopForce`, per-track `ClampPassiveToEllipse` (`<= 1.0000` verified on all 6 traction cases), and separate `30 s` integrated rendered-vehicle benchmark (`1v/3v/10v`).
-
-## 2. Final Verification Summary (`Game/Logs/if006/closeout/`)
-- **Idempotency:** **PASS** (`changed=False` × 2).
-- **Automated tests:** **`55/55` EditMode (`0.381 s`) + `56/56` PlayMode (`8.794 s`) = `111/111` PASS**.
-- **macOS ARM64 build:** **PASS** (`CFBundleShortVersionString = 0.10`, `sizeBytes = 201,205,989`, disk `191.38 MiB`, `8.28 s`, `0` CS errors/warnings, `errors = 0`, `3` non-blocking legacy `UAC0009` warnings).
-- **Simulation-only `1v/3v/10v` (`6 s`, `1080p`):** `10v` `0.3079 ms`/tick (`537.14 FPS`, `0 B` GC).
-- **Integrated rendered `1v/3v/10v` (`30 s` steady, `1080p`, all visible):** `1v` `480.80 FPS` (`184` draws, `0.0353 ms`/tick, `0/0 B` GC), `3v` `464.57 FPS` (`331` draws, `0.0924 ms`/tick, `0/0 B` GC), **`10v` `453.65 FPS`** (`779` draws, `77,351` tris, `0.3384 ms`/tick sim, `0.0046 ms`/veh/frame pres, `0/0 B` GC, `0.0000 m` overlap, screenshot `tracked-integrated-10v.png`).
-- **Legacy `EnvironmentTest`:** `720p` rerun **`965.61 FPS`** (`+0.60%` vs `v0.05`; earlier `6,515.7 ms` OS stall retained), `1080p` **`453.47 FPS`** (`+0.04%`).
-- **Legacy kinematic `NetworkTest` (`6/6 PASS`, `0.0000 m` ov, `0` errors):** incl. `300.02 s` soak (`2026-12-26T06:49:39Z` → `06:54:39Z`, `17,939–17,941` frames, `59.79–59.80 FPS`, `60.00 Hz` tick, `50 ms` RTT, RSS `439→404 / 439→421 / 28→435 MiB`), `rogue-and-invalid-rpc` (`501` rej).
-- **Packages/metadata/disk:** `manifest=46`, `lock=64`, `0` mismatches, `0` missing `.meta`, **`46Gi` free**.
-
-## 3. Explicit Non-Claims
-- Legacy kinematic `NetworkTest` does **not** prove tracked-vehicle multiplayer (**IF-007 gate**, separate networking scene).
-- `10v` benchmarks are offline only. Windows `x64` build & runtime remain `BLOCKED`.
+- **Checkpoint:** Branch `main`, local commit & annotated tag **`v0.12`** (from `v0.10` / `969c3874f689fa8137ced513cbc4a4bc1be26415`, `0` remotes, no push).
+- **Approval status:** **ACCEPTED & CLOSED** for macOS ARM64 offline & 3-player localhost (`127.0.0.1:7777`) scope. Owner `5/5` initial + **`20/20` final PASS**; independent architect approved (`docs/reviews/IF-007-ARCHITECT_REVIEW.md`); **ADR-013 `accepted`**.
+- **Closeout fixes verified in `Game/Logs/if007/closeout-v012/`:**
+  1. Coordinated rear-deck clearance (`TurretAimSimulator.cs`): holds at `±144.99°`, elevates at finite `12°/s`, zero snap/deadlock (CW, CCW, mid-climb cancel, exact `180°` tested).
+  2. Reserved command flag validation (`AllowedFlagsMask = 0x03`, `RejectReservedFlags`): verified in EditMode & over live loopback RPC (`range=6`).
+  3. Telemetry semantics (`perVehicleSnapshotPubRateHz=30.00`, `aggregateSnapshotPubRateHz=90.01`, `appTxMessagesPerSec=180.01`, `actualTransportPacketsAvailable=false`, `transportOverheadBytesAvailable=false`), fixed stale `63 B` comment to `61 B`.
+  4. Unfocused CLI smoke flags (`-ironfrontier-tracked-aim-capture`/`-quit-after`) added to `BootstrapSceneTransition.cs`.
+- **Verification summary:** Idempotency `changed=False` × 2; **`71/71` EditMode + `61/61` PlayMode = `132/132` PASS**; ARM64 macOS `v0.12` build `201,529,983 B` (`7.96s`, `0` errors, `6` `UAC0009` on clean rebuild); `TrackedAimTest` smoke PASS; **`6/6` tracked net PASS** (`300.00–300.01 s` soak, `59.78–59.79 FPS`, `10,981 B/s` app TX, `simGC=0 B`, `0.0000 m` ov); `60 Hz` cmp (`21,960 B/s`); **`6/6` legacy net PASS** (`300.01–300.02 s` soak, `59.80–59.81 FPS`); handling unchanged & `10v` rendered `448.77 FPS`; `Env` `720p` `929.86` / `1080p` `453.48 FPS` *(historical variance retained; root cause unprofiled)*; `manifest=46`/`lock=64`/`0` mismatches/`0` missing `.meta`; **`44Gi` free**.
+- **Outstanding limitations:** Windows `x64` build & runtime (`BLOCKED`), WAN/NAT/5v5/prediction-reconciliation/production anti-cheat, external barrel collision (read-only raycast only), transport datagram/framing overhead (`com.unity.multiplayer.tools` not installed).

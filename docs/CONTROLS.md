@@ -46,3 +46,18 @@ In IF-005 (`v0.05`, accepted for macOS loopback scope), `NetworkTest` supports u
 | **R** | Reset *(dev-only)* | Resets authoritative pose, velocities, input, suspension history, and camera target to spawn. |
 | **Mouse / Scroll** | Orbit / Zoom | Independent smoothed orbit & zoom (`4–16 m`). |
 | **Escape** | Pause / Resume | Freezes tracked simulation cleanly and resets accumulator so resume never jumps. |
+
+
+## IF-007 Articulated Turret & Aiming Controls (`TrackedAimTest.unity` & `TrackedNetworkTest.unity`, `v0.12`)
+Applies to articulated tracked-vehicle scenes **only** (legacy `FoundationTest`, `EnvironmentTest`, `NetworkTest`, and `VehicleDynamicsTest` remain unchanged):
+
+| Control | Action | Behavior |
+|---|---|---|
+| **W / S / A / D** | Drive / Steer | Same `TrackedVehicleSimulator` handling (`45 / 18 km/h`, brake-before-reverse, neutral turn) |
+| **Space** | Service brake | Full traction-limited service brake |
+| **Mouse movement** | Aim | Adjusts desired world-space aim direction (camera orbits when holding `RMB`) |
+| **Hold Right Mouse Button (`RMB`)** | Free-look | Orbits camera while preserving desired world aim; smooth return on release with zero snap or aim delta |
+| **Shift** | Aiming view toggle | Smoothly switches `ThirdPerson` (`FOV 60°`, `4–18 m`) ↔ `Gunner` (`FOV 40°`) |
+| **Scroll wheel** | Zoom | Third-person camera distance (`4–18 m`) |
+| **Escape** | Pause / Release cursor | Unlocks cursor (local-only in `TrackedNetworkTest`; freezes offline sim in `TrackedAimTest`) |
+| **R** *(offline `TrackedAimTest`)* | Reset | Resets vehicle, suspension, turret, barrel, and camera to spawn |

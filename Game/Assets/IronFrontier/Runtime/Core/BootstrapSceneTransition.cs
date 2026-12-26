@@ -38,16 +38,20 @@ namespace IronFrontier.Core
                     if (args[i] == "-ironfrontier-scene" && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]))
                     {
                         targetSceneName = args[i + 1];
-                        if (string.Equals(targetSceneName, "NetworkTest", System.StringComparison.Ordinal))
+                        if (string.Equals(targetSceneName, "NetworkTest", System.StringComparison.Ordinal) ||
+                            string.Equals(targetSceneName, "TrackedNetworkTest", System.StringComparison.Ordinal))
                         {
-                            // Ensure unfocused multi-process launches transition into NetworkTest immediately
+                            // Ensure unfocused multi-process launches transition immediately
                             // instead of blocking inside the macOS run loop after unloading Bootstrap.
                             Application.runInBackground = true;
                         }
                     }
                     else if (args[i] == "-ironfrontier-net-host" || args[i] == "-ironfrontier-net-client" ||
-                             args[i] == "-ironfrontier-tracked-bench" || args[i] == "-ironfrontier-tracked-trace" ||
-                             args[i] == "-ironfrontier-tracked-handling" || args[i] == "-ironfrontier-tracked-shots")
+                             args[i] == "-ironfrontier-tracked-net-host" || args[i] == "-ironfrontier-tracked-net-client" ||
+                             args[i] == "-ironfrontier-tracked-bench" || args[i] == "-ironfrontier-tracked-integrated-bench" ||
+                             args[i] == "-ironfrontier-tracked-trace" || args[i] == "-ironfrontier-tracked-handling" ||
+                             args[i] == "-ironfrontier-tracked-shots" || args[i] == "-ironfrontier-tracked-aim-capture" ||
+                             args[i] == "-ironfrontier-tracked-aim-quit-after")
                     {
                         Application.runInBackground = true;
                     }

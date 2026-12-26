@@ -77,3 +77,7 @@ Unity left-handed coordinate frame (`+X` Right, `+Y` Up, `+Z` Forward):
 - **Unity 6.7 `UAC0009` warnings (non-blocking technical debt):** Final macOS build (`if006-build-macos.log`) reports `0` CS errors/warnings and **`3`** non-fatal `UAC0009` deprecation warnings for `DEVELOPMENT_BUILD` in legacy `NetworkVehicleAuthority.cs(225)` and `NetworkSessionController.cs(1184, 1773)` (`0` warnings/errors in IF-006 code).
 - **Acceptance status:** IF-006 / `v0.10` **accepted and closed for macOS ARM64** (owner `15/15 PASS`, independent architect review approved, **ADR-012 `accepted`**).
 - **Windows `x64`:** Deferred/`BLOCKED` (no `windows-mono` module or Windows host).
+
+
+## IF-007 Composition Note (`v0.12`)
+`TrackedVehicleSimulator` and `VehicleDynamicsTest.unity` (`[4]`) remain completely untouched as the accepted `v0.10` baseline. IF-007 composes `TrackedVehicleSimulator` + `TurretAimSimulator` inside `TrackedArticulatedVehicleSimulator` for offline `TrackedAimTest.unity` (`[6]`) and 3-player `TrackedNetworkTest.unity` (`[5]`). See [TURRET-AND-AIMING.md](TURRET-AND-AIMING.md).

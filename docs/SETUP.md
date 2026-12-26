@@ -215,3 +215,10 @@ Game/Builds/macOS/IronFrontier.app/Contents/MacOS/IronFrontier \
 ```
 
 - **Unity `6000.7.1f1` `SerializationBackendV2` note:** Every `MonoBehaviour` class must live in its own `.cs` file matching its class name (`TrackedSurfaceTag.cs`); co-locating a `MonoBehaviour` inside another script caused a standalone Player `level4` out-of-bounds read crash (Editor PlayMode passed).
+
+
+## IF-007 / `v0.12` Scenes & Verification Commands
+- **Build Settings order:** `[0] Bootstrap`, `[1] FoundationTest`, `[2] EnvironmentTest` *(default startup)*, `[3] NetworkTest`, `[4] VehicleDynamicsTest`, `[5] TrackedNetworkTest`, `[6] TrackedAimTest`.
+- **Idempotent setups:** `IronFrontier.Editor.TrackedNetworkTestSetup.ConfigureAndVerify` and `IronFrontier.Editor.TrackedAimTestSetup.ConfigureAndVerify`.
+- **Smoke automation:** `./scripts/run_if007_net_smoke.sh <3player-soak|collision-3way|rogue-and-invalid-rpc|disconnect-reconnect|host-shutdown|4th-client-rejected> [--snapshot-hz 30|60]`.
+- **Legacy regression:** `./scripts/run_if005_net_smoke.sh <scenario> --out-dir Game/Logs/if007/net-legacy`.

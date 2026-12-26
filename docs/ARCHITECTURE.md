@@ -17,3 +17,8 @@ Phase 1 (`IF-001`–`IF-005`, tag `v0.05`) is **accepted for the macOS ARM64 & l
 
 ## Future boundaries (not implementation scope)
 Vehicle control, turret/camera, damage, AI command adapter, match rules, audio/VFX, map system and HUD will be added in later phases. Server-owned combat and match state are architectural constraints, not current deliverables. Defer cloud lobby, relay, matchmaking, dedicated hosting and persistence until evidence supports them.
+
+
+## IF-007 / `v0.12` Articulated Turret & Tracked Multiplayer Addition (2026-12-26 — accepted, macOS ARM64 loopback scope)
+- Build order extended cleanly: `[0] Bootstrap` → `[1] FoundationTest` → `[2] EnvironmentTest` *(default startup)* → `[3] NetworkTest` *(frozen legacy kinematic)* → `[4] VehicleDynamicsTest` *(frozen IF-006 offline)* → **`[5] TrackedNetworkTest`** *(3-player tracked loopback)* → **`[6] TrackedAimTest`** *(offline articulated)*.
+- `IronFrontier.Runtime.Simulation` (`references: []`) adds coordinated rear-deck turret/aim stabilization (`12°/s` finite rate across boundaries) and `TrackedVehicleCommandValidator` (incl. reserved-flag rejection); `UI → Networking → Presentation → Simulation → Core` DAG strictly preserved. **ADR-013 accepted** for macOS ARM64 offline & 3-player localhost scope (`132/132` tests PASS, tag `v0.12`). See [TURRET-AND-AIMING.md](TURRET-AND-AIMING.md) and [IF-007.md](releases/IF-007.md).

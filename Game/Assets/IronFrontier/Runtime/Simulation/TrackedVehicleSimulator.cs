@@ -119,6 +119,18 @@ namespace IronFrontier.Simulation
             BuildWheelMounts();
         }
 
+        public void ApplySteeringTuning(TrackedVehicleProfile source)
+        {
+            if (source == null) return;
+            source.ValidateOrThrow();
+            _profile.highSpeedSteerScale = source.highSpeedSteerScale;
+            _profile.movingSteerBrakeFactor = source.movingSteerBrakeFactor;
+            _profile.movingSteerOuterBoostFactor = source.movingSteerOuterBoostFactor;
+            _profile.movingYawScrubFactor = source.movingYawScrubFactor;
+            _profile.movingSteerYawDamping = source.movingSteerYawDamping;
+            _profile.maxTurnRateDegPerSec = source.maxTurnRateDegPerSec;
+        }
+
         public Vector3 GetWheelLocalMount(int index)
         {
             return index >= 0 && index < TrackedVehicleProfile.TotalWheelCount

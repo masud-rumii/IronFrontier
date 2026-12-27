@@ -110,15 +110,34 @@ namespace IronFrontier.Simulation
             ref int queryCount)
         {
             float currentOverlap = GetDynamicOverlap(config, position, currentYaw, selfId, otherVehicles, out _);
-            // Only probe sub-half-degree increments when escaping an existing skin graze to avoid micro-creep on flush contacts.
-            float[] fractions = currentOverlap > 0f ? EscapeYawFractions : NormalYawFractions;
+            IStaticContactProbe contactProbe = probe as IStaticContactProbe;
+            Vector3 halfExt = GetCollisionHalfExtents(config);
+            float startStaticDepth = 0f;
+            if (contactProbe != null)
+            {
+                contactProbe.TryEvaluateStaticContact(position, currentYaw, halfExt, config.collisionHeight, out startStaticDepth, out _);
+            }
+
+            // Only probe sub-half-degree increments when escaping an existing graze/contact to avoid micro-creep on flush contacts.
+            float[] fractions = (currentOverlap > 0f || startStaticDepth > 0f) ? EscapeYawFractions : NormalYawFractions;
 
             for (int i = 0; i < fractions.Length; i++)
             {
                 float candidateYaw = Mathf.Repeat(currentYaw + yawDelta * fractions[i], 360f);
                 queryCount++;
-                bool staticBlocked = probe != null &&
-                    probe.IsFootprintBlocked(position, candidateYaw, GetCollisionHalfExtents(config), config.collisionHeight);
+                bool staticBlocked;
+                if (contactProbe != null && startStaticDepth > 0f)
+                {
+                    staticBlocked = !contactProbe.IsStaticPoseTransitionAllowed(
+                        position, currentYaw, position, candidateYaw, halfExt, config.collisionHeight,
+                        allowParallelSlide: false, out _);
+                }
+                else
+                {
+                    staticBlocked = probe != null &&
+                        probe.IsFootprintBlocked(position, candidateYaw, halfExt, config.collisionHeight);
+                }
+
                 if (!staticBlocked &&
                     IsFootprintInsideArena(config, position, candidateYaw) &&
                     IsDynamicPoseTransitionAllowed(config, position, currentYaw, position, candidateYaw, selfId, otherVehicles, allowParallelSlide: false, out _))
@@ -306,6 +325,19 @@ namespace IronFrontier.Simulation
             Quaternion orientation = Quaternion.Euler(0f, yawDegrees, 0f);
             Vector3 halfExtents = GetCollisionHalfExtents(config);
             float minNormalY = config.WalkableNormalMinY;
+            IStaticContactProbe contactProbe = probe as IStaticContactProbe;
+
+            // If starting in minor static corner penetration (numerical/graze overlap), resolve via exact
+            // separating-contact SAT transitions instead of PhysX BoxCast (which returns hitDist=0, normal=-dir).
+            if (contactProbe != null &&
+                contactProbe.TryEvaluateStaticContact(currentPos, yawDegrees, halfExtents, config.collisionHeight, out float startDepth, out Vector3 startSepNormal) &&
+                startDepth > 0f)
+            {
+                Vector3 resolved = ResolveStaticContactStep(
+                    contactProbe, currentPos, yawDegrees, remaining, halfExtents, config.collisionHeight,
+                    startDepth, startSepNormal, out wasBlocked, out firstBlockingNormal, ref queryCount);
+                return resolved;
+            }
 
             for (int pass = 0; pass < 2; pass++)
             {
@@ -346,6 +378,36 @@ namespace IronFrontier.Simulation
                 if (!probe.SweepBox(sweepOrigin, halfExtents, dir, orientation, sweepDist, minNormalY, out float hitDist, out Vector3 blockingNormal))
                 {
                     currentPos += remaining;
+                    break;
+                }
+
+                // PhysX BoxCast false-zero / skin-reverse guard: when not actually overlapping, a hitDist == 0
+                // (or a skin-range hit when moving strictly AWAY from the face) can block separating reverse/slide
+                // motion away from a grazed corner (returning hitDist=0, normal=-dir). Preserve normal collisionSkin
+                // stopping distance whenever approaching INTO an obstacle (hitDist > 0.0001f && dot(dir, n) <= 0).
+                Vector3 flatHitNormal = blockingNormal;
+                flatHitNormal.y = 0f;
+                bool movingAwayFromHit = flatHitNormal.sqrMagnitude > 0.0001f && Vector3.Dot(dir, flatHitNormal.normalized) > 0.0001f;
+                if (contactProbe != null && (hitDist <= 0.0001f || (hitDist <= config.collisionSkin + 0.0005f && movingAwayFromHit)))
+                {
+                    if (IsStaticSubSteppedMoveClear(contactProbe, currentPos, yawDegrees, remaining, halfExtents, config.collisionHeight, ref queryCount))
+                    {
+                        currentPos += remaining;
+                        break;
+                    }
+                    // If not strictly clear across the whole step, resolve with exact SAT contact normals so partial
+                    // separating movement & sliding along the true face normal work without bogus -dir locking.
+                    currentPos = ResolveStaticContactStep(
+                        contactProbe, currentPos, yawDegrees, remaining, halfExtents, config.collisionHeight,
+                        0f, Vector3.zero, out bool satBlocked, out Vector3 satNormal, ref queryCount);
+                    if (satBlocked)
+                    {
+                        wasBlocked = true;
+                        if (firstBlockingNormal == Vector3.zero && satNormal != Vector3.zero)
+                        {
+                            firstBlockingNormal = satNormal;
+                        }
+                    }
                     break;
                 }
 
@@ -395,6 +457,143 @@ namespace IronFrontier.Simulation
 
                 remaining = Vector3.ProjectOnPlane(dir * leftoverDist, blockingNormal);
                 remaining.y = 0f;
+            }
+
+            return currentPos;
+        }
+
+        private static bool IsStaticSubSteppedMoveClear(
+            IStaticContactProbe contactProbe,
+            Vector3 startPos,
+            float yawDegrees,
+            Vector3 delta,
+            Vector3 halfExtents,
+            float collisionHeight,
+            ref int queryCount)
+        {
+            float dist = delta.magnitude;
+            if (dist <= 0.000001f) return true;
+            const float maxSubStep = 0.12f;
+            int subSteps = Mathf.Clamp(Mathf.CeilToInt(dist / maxSubStep), 1, 16);
+            Vector3 stepDelta = delta / subSteps;
+            Vector3 cur = startPos;
+            for (int i = 0; i < subSteps; i++)
+            {
+                Vector3 next = cur + stepDelta;
+                queryCount++;
+                if (!contactProbe.IsStaticPoseTransitionAllowed(cur, yawDegrees, next, yawDegrees, halfExtents, collisionHeight, allowParallelSlide: true, out _))
+                {
+                    return false;
+                }
+                cur = next;
+            }
+            return true;
+        }
+
+        private static Vector3 ResolveStaticContactStep(
+            IStaticContactProbe contactProbe,
+            Vector3 startPos,
+            float yawDegrees,
+            Vector3 desiredDelta,
+            Vector3 halfExtents,
+            float collisionHeight,
+            float startDepth,
+            Vector3 startSepNormal,
+            out bool wasBlocked,
+            out Vector3 blockingNormal,
+            ref int queryCount)
+        {
+            wasBlocked = false;
+            blockingNormal = Vector3.zero;
+            Vector3 currentPos = startPos;
+
+            float totalDist = desiredDelta.magnitude;
+            if (totalDist > 0.000001f)
+            {
+                const float maxSubStep = 0.12f;
+                int subSteps = Mathf.Clamp(Mathf.CeilToInt(totalDist / maxSubStep), 1, 16);
+                Vector3 stepDelta = desiredDelta / subSteps;
+
+                for (int i = 0; i < subSteps; i++)
+                {
+                    Vector3 cand = currentPos + stepDelta;
+                    queryCount++;
+                    if (contactProbe.IsStaticPoseTransitionAllowed(currentPos, yawDegrees, cand, yawDegrees, halfExtents, collisionHeight, allowParallelSlide: true, out Vector3 sepN))
+                    {
+                        currentPos = cand;
+                        continue;
+                    }
+
+                    wasBlocked = true;
+                    float lo = 0f;
+                    float hi = 1f;
+                    for (int b = 0; b < 6; b++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        Vector3 probePos = currentPos + stepDelta * mid;
+                        if (contactProbe.IsStaticPoseTransitionAllowed(currentPos, yawDegrees, probePos, yawDegrees, halfExtents, collisionHeight, allowParallelSlide: true, out _))
+                        {
+                            lo = mid;
+                        }
+                        else
+                        {
+                            hi = mid;
+                        }
+                    }
+
+                    if (lo > 0f) currentPos += stepDelta * lo;
+
+                    // Project remaining displacement onto the true SAT outward face normal for smooth wall sliding.
+                    Vector3 remaining = stepDelta * (subSteps - i - lo);
+                    sepN.y = 0f;
+                    if (sepN.sqrMagnitude > 0.0001f)
+                    {
+                        sepN.Normalize();
+                        blockingNormal = sepN;
+                        Vector3 slideDelta = Vector3.ProjectOnPlane(remaining, sepN);
+                        slideDelta.y = 0f;
+                        if (slideDelta.sqrMagnitude > 0.000001f)
+                        {
+                            float slo = 0f;
+                            float shi = 1f;
+                            for (int b = 0; b < 6; b++)
+                            {
+                                float mid = (slo + shi) * 0.5f;
+                                Vector3 sp = currentPos + slideDelta * mid;
+                                if (contactProbe.IsStaticPoseTransitionAllowed(currentPos, yawDegrees, sp, yawDegrees, halfExtents, collisionHeight, allowParallelSlide: true, out _))
+                                {
+                                    slo = mid;
+                                }
+                                else
+                                {
+                                    shi = mid;
+                                }
+                            }
+                            if (slo > 0f) currentPos += slideDelta * slo;
+                        }
+                    }
+                    break;
+                }
+            }
+
+            // Bounded deterministic depenetration ONLY if minor numerical overlap (<= 0.05m) persists and
+            // moving outward does NOT worsen penetration against any other obstacle (zero teleportation).
+            if (startDepth > 0f && startDepth <= 0.05f &&
+                contactProbe.TryEvaluateStaticContact(currentPos, yawDegrees, halfExtents, collisionHeight, out float endDepth, out Vector3 endSepN) &&
+                endDepth > 0f && endDepth <= 0.05f && endSepN.sqrMagnitude > 0.0001f)
+            {
+                endSepN.y = 0f;
+                if (endSepN.sqrMagnitude > 0.0001f)
+                {
+                    endSepN.Normalize();
+                    float nudgeDist = Mathf.Min(endDepth + 0.002f, 0.02f);
+                    Vector3 nudged = currentPos + endSepN * nudgeDist;
+                    queryCount++;
+                    if (contactProbe.IsStaticPoseTransitionAllowed(currentPos, yawDegrees, nudged, yawDegrees, halfExtents, collisionHeight, allowParallelSlide: false, out _))
+                    {
+                        currentPos = nudged;
+                    }
+                }
             }
 
             return currentPos;

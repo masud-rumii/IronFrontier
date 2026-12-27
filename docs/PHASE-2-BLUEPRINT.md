@@ -1,6 +1,6 @@
 # IronFrontier — Phase 2 Blueprint (Realistic Tracked Vehicle & Presentation)
 
-Status: **IF-006 / `v0.10` accepted & closed (2026-12-26, macOS ARM64 offline scope); IF-007–IF-009 remain separately gated**
+Status: **IF-006 (`v0.10`), IF-007 (`v0.12`) & IF-008 (`v0.14`) accepted & closed (macOS ARM64 offline & 3-player localhost scope); IF-009 remains gated**
 Baseline: `v0.05` (`f9b84c4d5750b67c71706215d0e2b65e67b5ae65`, `main`, macOS ARM64 loopback scope)
 Stack: Unity `6000.7.1f1` | URP `17.7.0` | Input System `6.7.0` | Test Framework `1.9.0` | NGO `3.2.1` | Unity Transport `6.7.0` | Mono | External asset budget: **`$0`**
 Reported storage at kickoff: **`43Gi` free** on `/System/Volumes/Data` (`79%` used)
@@ -37,8 +37,8 @@ flowchart LR
 |---|---|---|
 | **IF-006** *(accepted)* | `v0.10` | Custom tracked vehicle dynamics & suspension (`VehicleDynamicsTest` at index `4`), `111/111` tests, integrated `30 s` `10v` rendered bench `453.65 FPS` (`0.3384 ms`/tick, `0 B` sim/pres GC), `6/6` legacy `NetworkTest` regressions, ADR-012 `accepted` |
 | **IF-007** *(accepted)* | `v0.12` | Independent turret yaw (`30°/s`), barrel elevation (`12°/s`, `-8°..+20°`, coordinated rear-deck `-2°`), aiming camera & refined dual-reticle HUD, offline `[6] TrackedAimTest`, separate 3-player `[5] TrackedNetworkTest` (`21 B` / `61 B`, reserved flags rejected), **`132/132` tests**, `6/6` tracked + `6/6` legacy net PASS, ADR-013 `accepted`, tag `v0.12` |
-| **IF-008** *(next — planning only)* | `v0.14` | Approved free/CC0 realistic tank asset sourcing (`ASSET_REGISTER.csv`), import/rigging/LOD/PBR pipeline, reusable presentation binding, animated tracks and wheels |
-| **IF-009** *(future)* | `v0.16` | Engine/track/turret/suspension audio, lightweight environmental VFX, full offline + multiplayer integration, handling polish, and Phase 2 exit verification |
+| **IF-008** *(accepted)* | `v0.14` | Approved CC BY 4.0 Abrams (`IF-ASSET-001`), Blender `5.3.1` prep, `TrackedVehicleVisualProfile`/`Rig`/`ModelValidator`, idempotent `AbramsPrefabBuilder`, `ModelOffset = -0.557 m` grounded contact, **`AgileC` default**, exact SAT `IStaticContactProbe` obstacle recovery, **`159/159` tests**, `6/6` standalone 3-process Abrams net PASS, `10v` `468.1 FPS`, tag `v0.14` |
+| **IF-009** *(next — not authorized)* | `v0.16` | Engine/track/turret/suspension audio, lightweight environmental VFX, full offline + multiplayer integration, handling polish, and Phase 2 exit verification |
 
 ## 5. Initial Tank Profile (SI Units, Configurable)
 Fictional medium-weight development tank (`TrackedVehicleProfile`, initial tuning parameters — not fixed production specs):

@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cbca91f52660a4a7c857ef34e142fb54, type: 3}
+  m_Name: AbramsAudioProfile
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedVehicleAudioProfile
+  profileId: Abrams_DesignA_M1A1_Hybrid
+  propulsionType: GasTurbine
+  engineStartupClip: {fileID: 8300000, guid: 62760759a32c0405f984abb043b659da, type: 3}
+  engineShutdownClip: {fileID: 8300000, guid: b69d9fabcb7c342f9a85896116b90cf4, type: 3}
+  engineIdleLoop: {fileID: 8300000, guid: dc09f401596f04bd6b8abb00b2b779a4, type: 3}
+  engineLoadLoop: {fileID: 8300000, guid: 2a6a18d5791a0423f95513edc0deb04a, type: 3}
+  trackRollLoop: {fileID: 8300000, guid: ff84c2225b76942e8ae38deada591d19, type: 3}
+  turretServoLoop: {fileID: 8300000, guid: b9287c9f7364d46e7bd67f382d03b734, type: 3}
+  barrelServoLoop: {fileID: 8300000, guid: 935d7045e41114019876862c96ea33d6, type: 3}
+  suspensionCreakClips:
+  - {fileID: 8300000, guid: bdc157d9bce8f4559b807b2d38436de9, type: 3}
+  - {fileID: 8300000, guid: 73800f5930ffb4541b342d0d0027c703, type: 3}
+  obstacleThudClips:
+  - {fileID: 8300000, guid: 7eafc063a103249d5a9fa7ed819a45c4, type: 3}
+  - {fileID: 8300000, guid: 2c95a2786c4404463b67eb701ea4d81a, type: 3}
+  surfaceDefaultLoop: {fileID: 8300000, guid: b20da6a70c873486d86d517e81f58237, type: 3}
+  surfaceConcreteLoop: {fileID: 8300000, guid: b0973c8330847453eb337ee006d4c07c, type: 3}
+  surfaceDryEarthLoop: {fileID: 8300000, guid: b20da6a70c873486d86d517e81f58237, type: 3}
+  surfaceGrassLoop: {fileID: 8300000, guid: e4f7a324d57fe471bb58e50eafd4f28d, type: 3}
+  engineBusGain: 0.72
+  idleBaseVolume: 0.42
+  idleAtFullLoadVolume: 0.16
+  loadAtFullVolume: 0.68
+  idleMinPitch: 0.94
+  idleMaxPitch: 1.07
+  loadMinPitch: 0.9
+  loadMaxPitch: 1.15
+  intensityRiseSpeed: 3.2
+  intensityFallSpeed: 2
+  referenceMaxSpeedMps: 12.5
+  referenceNeutralTurnDiffMps: 6
+  mechanicalBusGain: 0.68
+  trackMaxVolume: 0.64
+  trackMinPitch: 0.76
+  trackMaxPitch: 1.24
+  trackFadeSpeedMps: 0.22
+  neutralTurnTrackBoost: 0.22
+  turretServoMaxVolume: 0.24
+  barrelServoMaxVolume: 0.2
+  turretStartDegPerSec: 0.8
+  turretRefMaxDegPerSec: 30
+  barrelStartDegPerSec: 0.5
+  barrelRefMaxDegPerSec: 12
+  servoMinPitch: 0.92
+  servoMaxPitch: 1.08
+  servoStopGraceSeconds: 0.08
+  surfaceBusGain: 0.6
+  concreteVolume: 0.44
+  dryEarthVolume: 0.56
+  grassVolume: 0.46
+  defaultSurfaceVolume: 0.48
+  surfaceFadeSeconds: 0.22
+  impactBusGain: 0.82
+  startupVolume: 0.72
+  shutdownVolume: 0.72
+  previewDuckFadeOutSeconds: 0.18
+  previewResumeFadeInSeconds: 0.65
+  previewShutdownSilenceHoldSeconds: 0.5
+  playStartupOnLocalSpawn: 1
+  suspensionMaxVolume: 0.36
+  suspensionRateThresholdMps: 0.16
+  suspensionCooldownSeconds: 0.55
+  impactMaxVolume: 0.68
+  minImpactSpeedDropMps: 1.35
+  impactCooldownSeconds: 0.45
+  localSpatialBlend: 0.28
+  remoteSpatialBlend: 1
+  minDistanceM: 7
+  maxDistanceM: 95
+  servoCullDistanceM: 38
+  surfaceCullDistanceM: 55
+  remoteGainScale: 0.78

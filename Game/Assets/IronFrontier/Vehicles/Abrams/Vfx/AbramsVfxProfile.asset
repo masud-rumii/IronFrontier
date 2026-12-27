@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 964a0754739044069bf84aa1f8d56a11, type: 3}
+  m_Name: AbramsVfxProfile
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedVehicleVfxProfile
+  minTrackSpeedMps: 0.45
+  referenceMaxSpeedMps: 12.5
+  maxDustRatePerTrack: 22
+  maxDebrisRatePerTrack: 9
+  neutralTurnDustBoost: 0.6
+  cullDistanceM: 85
+  reduceDistanceM: 40
+  defaultDustColor: {r: 0.68, g: 0.61, b: 0.48, a: 0.42}
+  defaultDustScale: 0.85
+  defaultDebrisScale: 0.55
+  concreteDustColor: {r: 0.76, g: 0.76, b: 0.74, a: 0.24}
+  concreteDustScale: 0.3
+  concreteDebrisScale: 0.08
+  dryEarthDustColor: {r: 0.72, g: 0.56, b: 0.36, a: 0.52}
+  dryEarthDustScale: 1.15
+  dryEarthDebrisScale: 1
+  grassDustColor: {r: 0.5, g: 0.48, b: 0.34, a: 0.4}
+  grassDustScale: 0.75
+  grassDebrisScale: 0.65
+  enableExhaustHaze: 1
+  exhaustColor: {r: 0.72, g: 0.72, b: 0.7, a: 0.14}
+  exhaustIdleRate: 4
+  exhaustFullLoadRate: 11
+  leftTrackEmitterLocalPos: {x: -1.56, y: 0.16, z: -2.1}
+  rightTrackEmitterLocalPos: {x: 1.56, y: 0.16, z: -2.1}
+  leftFrontEmitterLocalZ: {x: -1.56, y: 0.16, z: 2.25}
+  rightFrontEmitterLocalZ: {x: 1.56, y: 0.16, z: 2.25}
+  exhaustLocalPos: {x: 0, y: 1.15, z: -3.95}

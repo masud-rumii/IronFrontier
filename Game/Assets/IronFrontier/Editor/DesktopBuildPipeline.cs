@@ -17,6 +17,9 @@ namespace IronFrontier.Editor
     public static class DesktopBuildPipeline
     {
         private const string MacOutputRelativePath = "Builds/macOS/IronFrontier.app";
+        private const string MacVersionedOutputRelativePath = "Builds/macOS/v0.16/IronFrontier.app";
+        private const string AppVersion = "0.16";
+        private const string MacBuildNumber = "16";
         private const string WindowsOutputRelativePath = "Builds/Windows64/IronFrontier.exe";
         private const int DefaultWindowWidth = 1280;
         private const int DefaultWindowHeight = 720;
@@ -88,11 +91,53 @@ namespace IronFrontier.Editor
             LogBuildResult("Windows x64 Mono (Development)", outputPath, report);
         }
 
+        [MenuItem("IronFrontier/Build/Build macOS v0.16 (Versioned Clean ARM64 Dev)")]
+        public static void BuildMacOSVersioned()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            string outputPath = GetProjectRelativeFullPath(MacVersionedOutputRelativePath);
+            if (Directory.Exists(outputPath))
+            {
+                Directory.Delete(outputPath, true);
+            }
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.16 ARM64 Mono Metal (Clean Versioned Dev)", outputPath, report);
+        }
+
         private static void ConfigureCommonDesktopPlayerSettings()
         {
             PlayerSettings.companyName = "IronFrontier";
             PlayerSettings.productName = "IronFrontier";
-            PlayerSettings.bundleVersion = "0.14";
+            PlayerSettings.bundleVersion = AppVersion;
+            PlayerSettings.macOS.buildNumber = MacBuildNumber;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = DefaultWindowWidth;
             PlayerSettings.defaultScreenHeight = DefaultWindowHeight;

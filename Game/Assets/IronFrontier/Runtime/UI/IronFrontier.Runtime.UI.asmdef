@@ -8,6 +8,7 @@
         "IronFrontier.Runtime.Presentation",
         "IronFrontier.Runtime.Networking",
         "Unity.Netcode.Runtime",
+        "Unity.InputSystem",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

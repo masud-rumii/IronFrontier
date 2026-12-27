@@ -22,6 +22,8 @@ namespace IronFrontier.Presentation
         [SerializeField] private TrackedAimCameraController aimCamera;
         [SerializeField] private Terrain terrain;
         [SerializeField] private TrackedVehicleVisualRig visualRig;
+        [SerializeField] private TrackedVehicleAudioRig audioRig;
+        [SerializeField] private TrackedVehicleVfxRig vfxRig;
         [SerializeField] private Transform visualHull;
         [SerializeField] private Transform turretPivot;
         [SerializeField] private Transform barrelPivot;
@@ -69,6 +71,8 @@ namespace IronFrontier.Presentation
         public Transform MuzzlePoint => visualRig != null && visualRig.MuzzlePoint != null ? visualRig.MuzzlePoint : muzzlePoint;
         public Transform CameraTarget => cameraTarget != null ? cameraTarget : transform;
         public TrackedVehicleVisualRig VisualRig => visualRig;
+        public TrackedVehicleAudioRig AudioRig => audioRig;
+        public TrackedVehicleVfxRig VfxRig => vfxRig;
         public TrackedVehicleProfile VehicleProfile => vehicleProfile;
         public TurretAimProfile TurretProfile => turretProfile;
         public AbramsHandlingPreset ActiveHandlingPreset => _activePreset;
@@ -150,6 +154,8 @@ namespace IronFrontier.Presentation
                 for (int i = 0; i < _wheelSpinRadians.Length; i++) _wheelSpinRadians[i] = 0f;
             }
             if (aimCamera != null) aimCamera.ResetView(spawnYawDegrees, 0f);
+            if (audioRig != null) audioRig.ResetEventTracking();
+            if (vfxRig != null) vfxRig.ClearAll();
             SyncPresentation(0f, immediate: true, alpha: 1f);
         }
 
@@ -178,7 +184,13 @@ namespace IronFrontier.Presentation
                 visualRig.Initialize();
                 visualRig.ResetAnimationState();
             }
+            if (audioRig == null && visualRig != null) audioRig = visualRig.GetComponent<TrackedVehicleAudioRig>();
+            if (vfxRig == null && visualRig != null) vfxRig = visualRig.GetComponent<TrackedVehicleVfxRig>();
+            if (audioRig != null) audioRig.Initialize(isLocalVehicle: true);
+            if (vfxRig != null) vfxRig.Initialize();
             _authority.ResetVehicle(spawnGroundPosition, spawnYawDegrees, snapToStaticSag: true);
+            if (audioRig != null) audioRig.ResetEventTracking();
+            if (vfxRig != null) vfxRig.ClearAll();
             SyncPresentation(0f, immediate: true, alpha: 1f);
         }
 
@@ -213,30 +225,31 @@ namespace IronFrontier.Presentation
         private void Awake()
         {
             if (_simulator == null) InitializeSimulation();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            string[] args = System.Environment.GetCommandLineArgs();
-            for (int i = 0; i < args.Length; i++)
+            if (Application.isEditor || Debug.isDebugBuild)
             {
-#if !UNITY_EDITOR
-                if (args[i] == "-ironfrontier-tracked-aim-capture" && i + 1 < args.Length) _cliCapturePath = args[++i];
-                else if (args[i] == "-ironfrontier-tracked-aim-quit-after" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliQuitAfterSec);
-                else
-#endif
-                if (args[i] == "-ironfrontier-handling-preset" && i + 1 < args.Length)
+                string[] args = System.Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length; i++)
                 {
-                    string pv = args[++i].Trim().ToUpperInvariant();
-                    if (pv == "A" || pv == "BASELINE") SetHandlingPreset(AbramsHandlingPreset.BaselineA);
-                    else if (pv == "B" || pv == "BALANCED") SetHandlingPreset(AbramsHandlingPreset.BalancedB);
-                    else if (pv == "C" || pv == "AGILE") SetHandlingPreset(AbramsHandlingPreset.AgileC);
-                }
-            }
 #if !UNITY_EDITOR
-            if (!string.IsNullOrEmpty(_cliCapturePath) || _cliQuitAfterSec > 0f)
-            {
-                Application.runInBackground = true;
+                    if (args[i] == "-ironfrontier-tracked-aim-capture" && i + 1 < args.Length) _cliCapturePath = args[++i];
+                    else if (args[i] == "-ironfrontier-tracked-aim-quit-after" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliQuitAfterSec);
+                    else
+#endif
+                    if (args[i] == "-ironfrontier-handling-preset" && i + 1 < args.Length)
+                    {
+                        string pv = args[++i].Trim().ToUpperInvariant();
+                        if (pv == "A" || pv == "BASELINE") SetHandlingPreset(AbramsHandlingPreset.BaselineA);
+                        else if (pv == "B" || pv == "BALANCED") SetHandlingPreset(AbramsHandlingPreset.BalancedB);
+                        else if (pv == "C" || pv == "AGILE") SetHandlingPreset(AbramsHandlingPreset.AgileC);
+                    }
+                }
+#if !UNITY_EDITOR
+                if (!string.IsNullOrEmpty(_cliCapturePath) || _cliQuitAfterSec > 0f)
+                {
+                    Application.runInBackground = true;
+                }
+#endif
             }
-#endif
-#endif
         }
 
         private void Update()
@@ -279,12 +292,10 @@ namespace IronFrontier.Presentation
             }
             else if (readLocalInput)
             {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
+                if ((Application.isEditor || Debug.isDebugBuild) && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
                 {
                     SetHandlingPreset((AbramsHandlingPreset)(((int)_activePreset + 1) % 3));
                 }
-#endif
                 if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
                 {
                     ResetToSpawn();
@@ -377,6 +388,8 @@ namespace IronFrontier.Presentation
                     curr.Turret.IsValid);
                 var interpSnap = new TrackedVehicleAimStateSnapshot(in vSnap, in tSnap);
                 visualRig.ApplyState(in interpSnap, dt, immediate: immediate || !canInterp);
+                if (audioRig != null) audioRig.ApplyState(in interpSnap, dt, isLocal: true, suppressEvents: immediate || !canInterp);
+                if (vfxRig != null) vfxRig.ApplyState(in interpSnap, dt, suppressEvents: immediate || !canInterp);
             }
             else
             {

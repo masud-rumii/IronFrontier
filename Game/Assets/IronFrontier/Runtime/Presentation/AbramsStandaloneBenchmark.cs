@@ -39,8 +39,22 @@ namespace IronFrontier.Presentation
             public float avgTriangles;
             public float avgVertices;
             public float avgGcAllocBytesPerFrame;
+            public float avgSimGcBytesPerFrame;
+            public float avgVisualGcBytesPerFrame;
+            public float avgAudioGcBytesPerFrame;
+            public float avgVfxGcBytesPerFrame;
             public float avgSimCpuMsPerFrame;
             public float avgPresCpuMsPerFrame;
+            public float avgAudioCpuMsPerFrame;
+            public float avgVfxCpuMsPerFrame;
+            public float avgActiveVoices;
+            public int maxActiveVoices;
+            public float avgActiveParticles;
+            public int maxActiveParticles;
+            public int activeAudioListeners;
+            public long uniqueAudioClipRuntimeBytes;
+            public long audioClipDecodedPcmBytes;
+            public long audioClipCompressedBytes;
             public int estimatedLod0Count;
             public int estimatedLod1Count;
             public int estimatedLod2Count;
@@ -159,6 +173,8 @@ namespace IronFrontier.Presentation
         {
             public GameObject Root;
             public TrackedVehicleVisualRig Rig;
+            public TrackedVehicleAudioRig AudioRig;
+            public TrackedVehicleVfxRig VfxRig;
             public TrackedArticulatedVehicleSimulator Sim;
             public Vector3 SpawnPos;
             public float SpawnYaw;
@@ -183,14 +199,29 @@ namespace IronFrontier.Presentation
                 : (idx % 3 == 1 ? rig.VisualProfile.remoteAccentColor : rig.VisualProfile.secondaryRemoteAccentColor);
             rig.SetPeerAccentColor(accent);
 
+            var audioRig = visGo.GetComponent<TrackedVehicleAudioRig>();
+            var vfxRig = visGo.GetComponent<TrackedVehicleVfxRig>();
+            var coord = VehicleAudioBudgetCoordinator.FindOrCreateInScene();
+            if (audioRig != null)
+            {
+                audioRig.Configure(audioRig.AudioProfile, coord, visGo.transform.Find("AudioRoot"));
+                audioRig.Initialize(isLocalVehicle: idx == 0);
+            }
+            if (vfxRig != null)
+            {
+                vfxRig.Initialize();
+            }
+
             var probe = new UnityTrackedEnvironmentProbe((1 << 8) | (1 << 9), 1 << 9, null, terrain);
             var sim = new TrackedArticulatedVehicleSimulator(TrackedVehicleProfile.CreateAbramsProfile(), TurretAimProfile.CreateAbramsProfile(), probe);
             sim.ResetState(pos, yaw, snapToStaticSag: true);
             var s0 = sim.CurrentState;
             root.transform.SetPositionAndRotation(s0.Position, Quaternion.Euler(0f, s0.YawDegrees, 0f));
             rig.ApplyState(in s0, 0f, immediate: true);
+            if (audioRig != null) audioRig.ApplyState(in s0, 0f, isLocal: idx == 0, suppressEvents: true);
+            if (vfxRig != null) vfxRig.ApplyState(in s0, 0f, suppressEvents: true);
 
-            return new SimUnit { Root = root, Rig = rig, Sim = sim, SpawnPos = pos, SpawnYaw = yaw, Index = idx };
+            return new SimUnit { Root = root, Rig = rig, AudioRig = audioRig, VfxRig = vfxRig, Sim = sim, SpawnPos = pos, SpawnYaw = yaw, Index = idx };
         }
 
         private IEnumerator CaptureScreenshots(TrackedArticulatedVehicleAdapter adapter, TrackedAimCameraController aimCam, string dir)
@@ -370,6 +401,87 @@ namespace IronFrontier.Presentation
             LogGround("side_slope", u0);
             File.WriteAllText(Path.Combine(dir, "ground_verify_standalone.txt"), gLog.ToString());
 
+            // IF-009 VFX showcase shots: keep Camera.main within culling range BEFORE stepping so emitters run naturally!
+            var vfxUnit = u0;
+            var vfxCoord = VehicleAudioBudgetCoordinator.FindOrCreateInScene();
+            vfxCoord.SetGlobalVfxEnabled(true);
+            // 1. Forward drive on GrassSoft (x=28, z=-140..~-115)
+            vfxUnit.Sim.ResetState(new Vector3(28f, 0f, -140f), 0f, snapToStaticSag: true);
+            cam.transform.position = new Vector3(18f, 4.0f, -140f);
+            if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ClearAll();
+            for (int t = 1; t <= 160; t++)
+            {
+                var s = vfxUnit.Sim.Step(new TrackedAimDriveCommand((uint)t, 0.9f, 0f, false, true, 0f, 2f), 1f / 60f, 1, null);
+                vfxUnit.Root.transform.SetPositionAndRotation(s.Position, Quaternion.Euler(0f, s.YawDegrees, 0f));
+                vfxUnit.Rig.ApplyState(in s, 1f / 60f, false);
+                cam.transform.position = s.Position + new Vector3(-9.5f, 3.6f, -11.5f);
+                if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ApplyState(in s, 1f / 60f, false);
+                foreach (var emitter in vfxUnit.Root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (emitter.isPlaying || emitter.isEmitting) emitter.Simulate(1f / 60f, false, false, true);
+                }
+            }
+            Vector3 pv = vfxUnit.Root.transform.position;
+            Debug.Log($"[VfxShot] forward surf={vfxUnit.VfxRig.ActiveSurface} particles={vfxUnit.VfxRig.ActiveParticleCount} L={vfxUnit.VfxRig.LastLeftDustRate:F1} R={vfxUnit.VfxRig.LastRightDustRate:F1} culled={vfxUnit.VfxRig.IsCulledByDistance}");
+            yield return Shot("if009_01_forward_dust_trail.png", pv + new Vector3(-9.5f, 3.6f, -11.5f), pv + new Vector3(0f, 1.0f, -1.5f), 50f);
+
+            // 2. Reverse direction dust
+            for (int t = 161; t <= 260; t++)
+            {
+                var s = vfxUnit.Sim.Step(new TrackedAimDriveCommand((uint)t, -0.9f, 0f, false, true, 0f, 2f), 1f / 60f, 1, null);
+                vfxUnit.Root.transform.SetPositionAndRotation(s.Position, Quaternion.Euler(0f, s.YawDegrees, 0f));
+                vfxUnit.Rig.ApplyState(in s, 1f / 60f, false);
+                cam.transform.position = s.Position + new Vector3(-9.0f, 3.3f, 10.5f);
+                if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ApplyState(in s, 1f / 60f, false);
+                foreach (var emitter in vfxUnit.Root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (emitter.isPlaying || emitter.isEmitting) emitter.Simulate(1f / 60f, false, false, true);
+                }
+            }
+            pv = vfxUnit.Root.transform.position;
+            Debug.Log($"[VfxShot] reverse surf={vfxUnit.VfxRig.ActiveSurface} particles={vfxUnit.VfxRig.ActiveParticleCount} L={vfxUnit.VfxRig.LastLeftDustRate:F1} dirL={vfxUnit.VfxRig.LastLeftEmitDirSign}");
+            yield return Shot("if009_02_reverse_dust.png", pv + new Vector3(-9.0f, 3.3f, 10.5f), pv + new Vector3(0f, 1.0f, 1.0f), 50f);
+
+            // 3. Neutral turn dust burst on GrassSoft
+            vfxUnit.Sim.ResetState(new Vector3(28f, 0f, -140f), 0f, snapToStaticSag: true);
+            cam.transform.position = new Vector3(17f, 4.2f, -150f);
+            if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ClearAll();
+            for (int t = 1; t <= 110; t++)
+            {
+                var s = vfxUnit.Sim.Step(new TrackedAimDriveCommand((uint)t, 0f, 0.9f, false, true, 35f, 4f), 1f / 60f, 1, null);
+                vfxUnit.Root.transform.SetPositionAndRotation(s.Position, Quaternion.Euler(0f, s.YawDegrees, 0f));
+                vfxUnit.Rig.ApplyState(in s, 1f / 60f, false);
+                cam.transform.position = s.Position + new Vector3(-11.0f, 4.2f, -10.0f);
+                if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ApplyState(in s, 1f / 60f, false);
+                foreach (var emitter in vfxUnit.Root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (emitter.isPlaying || emitter.isEmitting) emitter.Simulate(1f / 60f, false, false, true);
+                }
+            }
+            pv = vfxUnit.Root.transform.position;
+            Debug.Log($"[VfxShot] neutral surf={vfxUnit.VfxRig.ActiveSurface} particles={vfxUnit.VfxRig.ActiveParticleCount} L={vfxUnit.VfxRig.LastLeftDustRate:F1} dirL={vfxUnit.VfxRig.LastLeftEmitDirSign} dirR={vfxUnit.VfxRig.LastRightEmitDirSign}");
+            yield return Shot("if009_03_grass_neutral_turn_dust.png", pv + new Vector3(-11.0f, 4.2f, -10.0f), pv + new Vector3(0f, 1.2f, 0f), 52f);
+
+            // 4. Subtle dust on ConcreteRoad
+            vfxUnit.Sim.ResetState(new Vector3(0f, 0f, -180f), 0f, snapToStaticSag: true);
+            cam.transform.position = new Vector3(-9.5f, 3.6f, -191.5f);
+            if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ClearAll();
+            for (int t = 1; t <= 160; t++)
+            {
+                var s = vfxUnit.Sim.Step(new TrackedAimDriveCommand((uint)t, 0.9f, 0f, false, true, 0f, 2f), 1f / 60f, 1, null);
+                vfxUnit.Root.transform.SetPositionAndRotation(s.Position, Quaternion.Euler(0f, s.YawDegrees, 0f));
+                vfxUnit.Rig.ApplyState(in s, 1f / 60f, false);
+                cam.transform.position = s.Position + new Vector3(-9.5f, 3.6f, -11.5f);
+                if (vfxUnit.VfxRig != null) vfxUnit.VfxRig.ApplyState(in s, 1f / 60f, false);
+                foreach (var emitter in vfxUnit.Root.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (emitter.isPlaying || emitter.isEmitting) emitter.Simulate(1f / 60f, false, false, true);
+                }
+            }
+            pv = vfxUnit.Root.transform.position;
+            Debug.Log($"[VfxShot] concrete surf={vfxUnit.VfxRig.ActiveSurface} particles={vfxUnit.VfxRig.ActiveParticleCount} L={vfxUnit.VfxRig.LastLeftDustRate:F1}");
+            yield return Shot("if009_04_concrete_subtle_dust.png", pv + new Vector3(-9.5f, 3.6f, -11.5f), pv + new Vector3(0f, 1.0f, -1.5f), 50f);
+
             cam.targetTexture = null;
             Destroy(rt);
             Destroy(tex);
@@ -395,6 +507,9 @@ namespace IronFrontier.Presentation
             var terrain = Terrain.activeTerrain;
             var rows = new List<BenchRow>();
             long vehicleTexMem = MeasureUniqueVehicleTextureBytes(adapter.VisualRig);
+            var coord = VehicleAudioBudgetCoordinator.FindOrCreateInScene();
+            coord.SetAllowUnfocusedAudioForDev(true);
+            MeasureUniqueAudioClipMemory(adapter.VisualRig.GetComponent<TrackedVehicleAudioRig>(), out long audioRuntimeBytes, out long audioDecodedEstBytes, out long audioCompressedEstBytes);
 
             var drawRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
             var batchRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count");
@@ -449,7 +564,10 @@ namespace IronFrontier.Presentation
                     // Measurement phase
                     var frameTimes = new List<float>(8192);
                     double drawSum = 0, batchSum = 0, spSum = 0, triSum = 0, vertSum = 0, gcSum = 0;
-                    double simMsSum = 0, presMsSum = 0;
+                    double simMsSum = 0, presMsSum = 0, audioMsSum = 0, vfxMsSum = 0;
+                    double simGcSum = 0, visGcSum = 0, audioGcSum = 0, vfxGcSum = 0;
+                    double voiceSum = 0, partSum = 0;
+                    int maxVoices = 0, maxParts = 0;
                     var sw = new Stopwatch();
                     int recFrames = 0;
                     int lod0c = 0, lod1c = 0, lod2c = 0;
@@ -464,6 +582,7 @@ namespace IronFrontier.Presentation
                         frameTimes.Add(dt * 1000f);
                         float stepDt = Mathf.Min(0.05f, dt);
                         simAccum += stepDt;
+                        long gc0 = GC.GetAllocatedBytesForCurrentThread();
                         sw.Restart();
                         while (simAccum >= fixedDt)
                         {
@@ -472,11 +591,48 @@ namespace IronFrontier.Presentation
                             StepUnits(units, fps, tick, fixedDt);
                         }
                         sw.Stop();
+                        long gc1 = GC.GetAllocatedBytesForCurrentThread();
                         simMsSum += sw.Elapsed.TotalMilliseconds;
+                        simGcSum += (gc1 - gc0);
+
+                        gc0 = GC.GetAllocatedBytesForCurrentThread();
                         sw.Restart();
                         ApplyUnitVisuals(units, stepDt);
                         sw.Stop();
+                        gc1 = GC.GetAllocatedBytesForCurrentThread();
                         presMsSum += sw.Elapsed.TotalMilliseconds;
+                        visGcSum += (gc1 - gc0);
+
+                        gc0 = GC.GetAllocatedBytesForCurrentThread();
+                        sw.Restart();
+                        for (int i = 0; i < units.Count; i++)
+                        {
+                            if (units[i].AudioRig != null)
+                            {
+                                var s = units[i].Sim.CurrentState;
+                                units[i].AudioRig.ApplyState(in s, stepDt, isLocal: i == 0, suppressEvents: false);
+                            }
+                        }
+                        sw.Stop();
+                        gc1 = GC.GetAllocatedBytesForCurrentThread();
+                        audioMsSum += sw.Elapsed.TotalMilliseconds;
+                        audioGcSum += (gc1 - gc0);
+
+                        gc0 = GC.GetAllocatedBytesForCurrentThread();
+                        sw.Restart();
+                        for (int i = 0; i < units.Count; i++)
+                        {
+                            if (units[i].VfxRig != null)
+                            {
+                                var s = units[i].Sim.CurrentState;
+                                units[i].VfxRig.ApplyState(in s, stepDt, suppressEvents: false);
+                            }
+                        }
+                        sw.Stop();
+                        gc1 = GC.GetAllocatedBytesForCurrentThread();
+                        vfxMsSum += sw.Elapsed.TotalMilliseconds;
+                        vfxGcSum += (gc1 - gc0);
+
                         yield return null;
 
                         if (drawRec.Valid) drawSum += drawRec.LastValue;
@@ -485,6 +641,12 @@ namespace IronFrontier.Presentation
                         if (triRec.Valid) triSum += triRec.LastValue;
                         if (vertRec.Valid) vertSum += vertRec.LastValue;
                         if (gcRec.Valid) gcSum += gcRec.LastValue;
+                        int vNow = coord.ActiveRealVoiceCount;
+                        int pNow = coord.ActiveParticleCount;
+                        voiceSum += vNow;
+                        partSum += pNow;
+                        if (vNow > maxVoices) maxVoices = vNow;
+                        if (pNow > maxParts) maxParts = pNow;
                         recFrames++;
                     }
                     float totalDur = Time.realtimeSinceStartup - startT;
@@ -539,8 +701,22 @@ namespace IronFrontier.Presentation
                         avgTriangles = (float)(triSum / Mathf.Max(1, recFrames)),
                         avgVertices = (float)(vertSum / Mathf.Max(1, recFrames)),
                         avgGcAllocBytesPerFrame = (float)(gcSum / Mathf.Max(1, recFrames)),
+                        avgSimGcBytesPerFrame = (float)(simGcSum / Mathf.Max(1, recFrames)),
+                        avgVisualGcBytesPerFrame = (float)(visGcSum / Mathf.Max(1, recFrames)),
+                        avgAudioGcBytesPerFrame = (float)(audioGcSum / Mathf.Max(1, recFrames)),
+                        avgVfxGcBytesPerFrame = (float)(vfxGcSum / Mathf.Max(1, recFrames)),
                         avgSimCpuMsPerFrame = (float)(simMsSum / Mathf.Max(1, recFrames)),
                         avgPresCpuMsPerFrame = (float)(presMsSum / Mathf.Max(1, recFrames)),
+                        avgAudioCpuMsPerFrame = (float)(audioMsSum / Mathf.Max(1, recFrames)),
+                        avgVfxCpuMsPerFrame = (float)(vfxMsSum / Mathf.Max(1, recFrames)),
+                        avgActiveVoices = (float)(voiceSum / Mathf.Max(1, recFrames)),
+                        maxActiveVoices = maxVoices,
+                        avgActiveParticles = (float)(partSum / Mathf.Max(1, recFrames)),
+                        maxActiveParticles = maxParts,
+                        activeAudioListeners = coord.ActiveAudioListenerCount,
+                        uniqueAudioClipRuntimeBytes = audioRuntimeBytes,
+                        audioClipDecodedPcmBytes = audioDecodedEstBytes,
+                        audioClipCompressedBytes = audioCompressedEstBytes,
                         estimatedLod0Count = lod0c,
                         estimatedLod1Count = lod1c,
                         estimatedLod2Count = lod2c,
@@ -552,7 +728,7 @@ namespace IronFrontier.Presentation
                         totalVehicleDisplacementM = totalDisp
                     });
 
-                    Debug.Log($"[AbramsBench] {strat} {count}v @{Screen.width}x{Screen.height}: {n / Mathf.Max(0.001f, totalDur):F1} FPS | p99={p99Ms:F2}ms | draws={drawSum / Mathf.Max(1, recFrames):F0} | batches={batchSum / Mathf.Max(1, recFrames):F0} | tris={triSum / Mathf.Max(1, recFrames):F0} | gc={gcSum / Mathf.Max(1, recFrames):F0}B/f | matInst={matInst}");
+                    Debug.Log($"[AbramsBench] {strat} {count}v @{Screen.width}x{Screen.height}: {n / Mathf.Max(0.001f, totalDur):F1} FPS | p99={p99Ms:F2}ms | draws={drawSum / Mathf.Max(1, recFrames):F0} | gc={gcSum / Mathf.Max(1, recFrames):F0}B/f (sim={simGcSum/Mathf.Max(1,recFrames):F0},vis={visGcSum/Mathf.Max(1,recFrames):F0},aud={audioGcSum/Mathf.Max(1,recFrames):F0},vfx={vfxGcSum/Mathf.Max(1,recFrames):F0}) | v={maxVoices}/28 | p={maxParts}/500 | audMs={audioMsSum/Mathf.Max(1,recFrames):F3}");
 
                     for (int i = 0; i < units.Count; i++) Destroy(units[i].Root);
                     yield return null;
@@ -617,6 +793,48 @@ namespace IronFrontier.Presentation
                 units[i].Root.transform.SetPositionAndRotation(s.Position, Quaternion.Euler(0f, s.YawDegrees, 0f));
                 units[i].Rig.ApplyState(in s, dt, immediate: false);
             }
+        }
+
+        private static void MeasureUniqueAudioClipMemory(TrackedVehicleAudioRig rig, out long runtimeBytes, out long decodedEstBytes, out long compressedEstBytes)
+        {
+            long rt = 0, dec = 0, comp = 0;
+            AudioSettings.GetDSPBufferSize(out int dspBuf, out int dspNum);
+            Debug.Log($"[AudioMem] DSP buffer={dspBuf}x{dspNum} sampleRate={AudioSettings.outputSampleRate}");
+            var dspProbe = new ProfilerRecorder(ProfilerCategory.Audio, "AudioManager.Update");
+            Debug.Log($"[AudioMem] ProfilerCategory.Audio 'AudioManager.Update' valid={dspProbe.Valid}");
+            dspProbe.Dispose();
+            if (rig != null && rig.AudioProfile != null)
+            {
+                var p = rig.AudioProfile;
+                var seen = new HashSet<AudioClip>();
+                void Add(AudioClip c)
+                {
+                    if (c == null || !seen.Add(c)) return;
+                    long rm = Profiler.GetRuntimeMemorySizeLong(c);
+                    rt += rm;
+                    long pcm = (long)c.samples * c.channels * 2L;
+                    if (c.loadType == AudioClipLoadType.DecompressOnLoad) dec += pcm;
+                    else comp += (long)(c.length * 12000f); // ~96 kbps Vorbis estimate
+                    Debug.Log($"[AudioMem] clip={c.name} load={c.loadType} freq={c.frequency} dur={c.length:F2}s rtBytes={rm} pcmEst={pcm}");
+                }
+                Add(p.engineStartupClip);
+                Add(p.engineShutdownClip);
+                Add(p.engineIdleLoop);
+                Add(p.engineLoadLoop);
+                Add(p.trackRollLoop);
+                Add(p.turretServoLoop);
+                Add(p.barrelServoLoop);
+                Add(p.surfaceDefaultLoop);
+                Add(p.surfaceConcreteLoop);
+                Add(p.surfaceDryEarthLoop);
+                Add(p.surfaceGrassLoop);
+                if (p.suspensionCreakClips != null) foreach (var c in p.suspensionCreakClips) Add(c);
+                if (p.obstacleThudClips != null) foreach (var c in p.obstacleThudClips) Add(c);
+            }
+            runtimeBytes = rt;
+            decodedEstBytes = dec;
+            compressedEstBytes = comp;
+            Debug.Log($"[AudioMem] TOTAL runtimeBytes={rt} ({rt/1048576f:F3} MiB) decodedLoadPcmEst={dec} ({dec/1048576f:F3} MiB) compressedVorbisEst={comp} ({comp/1048576f:F3} MiB)");
         }
 
         private static long MeasureUniqueVehicleTextureBytes(TrackedVehicleVisualRig rig)

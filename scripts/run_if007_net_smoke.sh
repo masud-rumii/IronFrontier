@@ -18,6 +18,7 @@ while [[ $# -gt 0 ]]; do
     --out-dir) OUT_BASE="$2"; shift 2 ;;
     --duration) DURATION_OVERRIDE="$2"; shift 2 ;;
     --snapshot-hz) SNAPSHOT_HZ="$2"; shift 2 ;;
+    --app-bin) APP_BIN="$2"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done

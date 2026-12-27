@@ -3470,6 +3470,98 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!1 &1755569541
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1755569545}
+  - component: {fileID: 1755569544}
+  - component: {fileID: 1755569543}
+  - component: {fileID: 1755569542}
+  m_Layer: 0
+  m_Name: VehicleAudioBudgetCoordinator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1755569542
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755569541}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097b10b5874cc4bbe85748a8d3448095, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronFrontier.Runtime.UI::IronFrontier.UI.VehicleAudioVfxDiagnosticsHud
+  coordinator: {fileID: 1755569544}
+  showOverlay: 0
+--- !u!114 &1755569543
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755569541}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2afb1696e3b7432089598c5292386b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.VehicleAudioMixer
+  audioMixer: {fileID: 24100000, guid: 5eb5e20ad80c542b5aca9750fe2f38a1, type: 2}
+  masterGroup: {fileID: 24300002, guid: 5eb5e20ad80c542b5aca9750fe2f38a1, type: 2}
+  engineGroup: {fileID: -9040221090977006038, guid: 5eb5e20ad80c542b5aca9750fe2f38a1, type: 2}
+  mechanicalGroup: {fileID: -512250985351793481, guid: 5eb5e20ad80c542b5aca9750fe2f38a1, type: 2}
+  surfaceGroup: {fileID: 5926665576297721364, guid: 5eb5e20ad80c542b5aca9750fe2f38a1, type: 2}
+  impactGroup: {fileID: 3946731092958955232, guid: 5eb5e20ad80c542b5aca9750fe2f38a1, type: 2}
+  masterScale: 1
+  engineScale: 1
+  mechanicalScale: 1
+  surfaceScale: 1
+  impactScale: 1
+  masterMuted: 0
+--- !u!114 &1755569544
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755569541}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72af40a5ddc72401aa0b5d810487402f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.VehicleAudioBudgetCoordinator
+  maxRealVoices: 28
+  maxActiveParticles: 500
+  priorityUpdateIntervalSeconds: 0.1
+  mixer: {fileID: 1755569543}
+  inputReader: {fileID: 1605545433}
+  listenerTransformOverride: {fileID: 0}
+  allowUnfocusedAudioForDev: 0
+  globalVfxEnabled: 1
+--- !u!4 &1755569545
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1755569541}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1880488767
 GameObject:
   m_ObjectHideFlags: 0
@@ -4031,3 +4123,4 @@ SceneRoots:
   - {fileID: 1531616900}
   - {fileID: 449715569}
   - {fileID: 1075094179}
+  - {fileID: 1755569545}

@@ -30,6 +30,8 @@ namespace IronFrontier.Networking
 
         [Header("Scene Hierarchy")]
         [SerializeField] private TrackedVehicleVisualRig visualRig;
+        [SerializeField] private TrackedVehicleAudioRig audioRig;
+        [SerializeField] private TrackedVehicleVfxRig vfxRig;
         [SerializeField] private Transform visualHull;
         [SerializeField] private Transform turretPivot;
         [SerializeField] private Transform barrelPivot;
@@ -124,6 +126,8 @@ namespace IronFrontier.Networking
         public Transform MuzzlePoint => visualRig != null && visualRig.MuzzlePoint != null ? visualRig.MuzzlePoint : muzzlePoint;
         public Transform CameraTarget => cameraTarget != null ? cameraTarget : transform;
         public TrackedVehicleVisualRig VisualRig => visualRig;
+        public TrackedVehicleAudioRig AudioRig => audioRig;
+        public TrackedVehicleVfxRig VfxRig => vfxRig;
         public TrackedArticulatedVehicleSimulator Simulator => _simulator;
         public TrackedVehicleAimStateSnapshot AuthoritativeState => _simulator != null ? _simulator.CurrentState : _currAuthState;
         public TrackedVehicleAimStateSnapshot PresentedState => _lastPresentedState;
@@ -290,6 +294,10 @@ namespace IronFrontier.Networking
                 }
             }
 
+            if (audioRig == null && visualRig != null) audioRig = visualRig.GetComponent<TrackedVehicleAudioRig>();
+            if (vfxRig == null && visualRig != null) vfxRig = visualRig.GetComponent<TrackedVehicleVfxRig>();
+            if (audioRig != null) audioRig.Initialize(isLocalVehicle: IsOwner);
+            if (vfxRig != null) vfxRig.Initialize();
             if (IsOwner)
             {
                 _localInputReader = FindAnyObjectByType<PlayerInputReader>();
@@ -314,6 +322,8 @@ namespace IronFrontier.Networking
             {
                 _localAimCamera.ClearTarget();
             }
+            if (audioRig != null) audioRig.StopAllAudio();
+            if (vfxRig != null) vfxRig.ClearAll();
             _interpolator.Reset();
             if (_validator != null) _validator.Reset();
             base.OnNetworkDespawn();
@@ -469,6 +479,10 @@ namespace IronFrontier.Networking
             if (!IsSpawned) return;
 
             // 1. Local owner reads input and transmits unreliable commands at 30 Hz (repeating neutral when idle/paused).
+            if (audioRig == null && visualRig != null) audioRig = visualRig.GetComponent<TrackedVehicleAudioRig>();
+            if (vfxRig == null && visualRig != null) vfxRig = visualRig.GetComponent<TrackedVehicleVfxRig>();
+            if (audioRig != null) audioRig.Initialize(isLocalVehicle: IsOwner);
+            if (vfxRig != null) vfxRig.Initialize();
             if (IsOwner)
             {
                 float sendInterval = 1f / Mathf.Clamp(clientCommandRateHz, 10f, 60f);
@@ -548,6 +562,8 @@ namespace IronFrontier.Networking
             if (visualRig != null)
             {
                 visualRig.ApplyState(in s, dt, immediate: dt <= 0f || s.Vehicle.RecoveredThisTick);
+                if (audioRig != null) audioRig.ApplyState(in s, dt, isLocal: IsOwner, suppressEvents: dt <= 0f || s.Vehicle.RecoveredThisTick);
+                if (vfxRig != null) vfxRig.ApplyState(in s, dt, suppressEvents: dt <= 0f || s.Vehicle.RecoveredThisTick);
             }
             else
             {
@@ -582,6 +598,10 @@ namespace IronFrontier.Networking
                 cameraTarget.SetPositionAndRotation(s.Position + Vector3.up * camHeight, Quaternion.Euler(0f, s.YawDegrees, 0f));
             }
 
+            if (audioRig == null && visualRig != null) audioRig = visualRig.GetComponent<TrackedVehicleAudioRig>();
+            if (vfxRig == null && visualRig != null) vfxRig = visualRig.GetComponent<TrackedVehicleVfxRig>();
+            if (audioRig != null) audioRig.Initialize(isLocalVehicle: IsOwner);
+            if (vfxRig != null) vfxRig.Initialize();
             if (IsOwner)
             {
                 UpdateBarrelObstructionRay();

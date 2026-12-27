@@ -1,0 +1,83 @@
+IronFrontier — IF-ASSET-002 Vehicle Audio Attribution & Modifications Notice
+Milestone: IF-009 / v0.16 (Abrams Design A — M1A1 Hybrid)
+Date: 2026-12-27
+
+Only the two CC BY 4.0 sources below legally require attribution.
+CC0 1.0 sources are listed for full provenance and audit traceability.
+No non-commercial (NC), no-derivatives (ND), or unverified recordings are bundled.
+
+===============================================================================
+CC BY 4.0 — ATTRIBUTION REQUIRED
+===============================================================================
+
+1. Qantas City Flyer 670 - Preflight Idle.wav
+   Creator: digifishmusic
+   Source: https://freesound.org/people/digifishmusic/sounds/69203/
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+   Used in: abrams_turbine_idle_loop.wav (35% APU blend layer)
+   Modifications: Extracted 139.00-145.50 s window, DC removed, 45 Hz HPF,
+                  mono fold-down, equal-power crossfade loop, RMS normalized,
+                  blended with M1A1 idle plateau.
+
+2. jetengine loop.aif
+   Creator: smidoid
+   Source: https://freesound.org/people/smidoid/sounds/128614/
+   License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+            https://creativecommons.org/licenses/by/4.0/
+   Used in: abrams_turbine_load_loop.wav (65% load blend layer)
+   Modifications: Decoded to 44.1 kHz 16-bit mono PCM WAV, DC removed,
+                  40 Hz HPF, equal-power crossfade loop, +12% pitch-shifted,
+                  RMS normalized, blended with M1A1 idle plateau.
+
+===============================================================================
+CC0 1.0 — PUBLIC DOMAIN DEDICATION (PROVENANCE RETAINED)
+===============================================================================
+
+3. Start-up Sound - U.S. Army M1A1 Tank - Gas Turbine Engine.mp3 (542582)
+   Creator: adr1911
+   Source: https://freesound.org/people/adr1911/sounds/542582/
+   Used in: abrams_engine_startup.wav, abrams_engine_shutdown.wav (derived
+            pitch-down/LPF spool-down), abrams_turbine_idle_loop.wav (65%),
+            abrams_turbine_load_loop.wav (35%).
+
+4. tracked vehicle.wav (121531)
+   Creator: cognito perceptu
+   Source: https://freesound.org/people/cognito%20perceptu/sounds/121531/
+   Used in: abrams_track_roll_loop.wav (2.00-7.60 s, 45 Hz HPF, mono, xfade).
+
+5. ServoMotor.wav (824121)
+   Creator: derjuli
+   Source: https://freesound.org/people/derjuli/sounds/824121/
+   Used in: abrams_turret_servo_loop.wav (R-only, 0.55-3.45 s, 0.85x pitch),
+            abrams_barrel_servo_loop.wav (R-only, 4.55-7.95 s, 1.0x pitch).
+
+6. Car_Suspension_Creak.aif (86234)
+   Creator: nmscher
+   Source: https://freesound.org/people/nmscher/sounds/86234/
+   Used in: abrams_suspension_creak_01.wav, abrams_suspension_creak_02.wav.
+
+7. metal thud (263620)
+   Creator: zaneclampett
+   Source: https://freesound.org/people/zaneclampett/sounds/263620/
+   Used in: abrams_obstacle_thud_01.wav (Hit 1 sum),
+            abrams_obstacle_thud_02.wav (Hit 2 R-only, avoiding clipped L).
+
+8. gravel road (341069)
+   Creator: seth-m
+   Source: https://freesound.org/people/seth-m/sounds/341069/
+   Used in: abrams_surface_dry_earth_loop.wav (equal-power xfade, mono).
+
+9. Car rolling on asphalt .wav (591079)
+   Creator: orlandorizo
+   Source: https://freesound.org/people/orlandorizo/sounds/591079/
+   Used in: abrams_surface_concrete_loop.wav (21.75-27.75 s, 55 Hz HPF, +6 dB shelf).
+
+10. Footsteps_Mountain_Boots_Grass_Mono.wav (556042)
+    Creator: Nox_Sound
+    Source: https://freesound.org/people/Nox_Sound/sounds/556042/
+    Used in: abrams_surface_grass_loop.wav (14 scrape/scuff clusters, 0.82x pitch,
+             deterministic overlap-add synthesis).
+
+NOTE: Unused alternative sound designs (Design B, Design C, 565492), raw source
+recordings, and 12-second preview sweeps are intentionally excluded from builds.

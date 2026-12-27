@@ -1,0 +1,3 @@
+System.NullReferenceException: Object reference not set to an instance of an object
+  at ValidateAbramsImport.BuildReportJson (UnityEngine.GameObject lod0, UnityEngine.GameObject lod1, UnityEngine.GameObject lod2, UnityEngine.Material bodyMat, UnityEngine.Material trackMat, System.String texJson, System.Collections.Generic.List`1[T] errors, System.Collections.Generic.List`1[T] warnings) [0x00590] in /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Assets/Editor/ValidateAbramsImport.cs:349 
+  at ValidateAbramsImport.Run () [0x001b7] in /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Assets/Editor/ValidateAbramsImport.cs:82 

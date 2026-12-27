@@ -80,6 +80,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: IronFrontier.Runtime.Networking::IronFrontier.Networking.TrackedNetworkVehicleAuthority
   ShowTopMostFoldoutHeaderGroup: 1
   visualRig: {fileID: 7030059220401189661}
+  audioRig: {fileID: 8854983752680993616}
+  vfxRig: {fileID: 120555545815539226}
   visualHull: {fileID: 3954663360330247229}
   turretPivot: {fileID: 1918537851309769534}
   barrelPivot: {fileID: 3132027883419071321}
@@ -272,6 +274,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+--- !u!114 &120555545815539226 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7618405452175345823, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 7500269934271157893}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27aed36022dc043898b8c90528788971, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedVehicleVfxRig
 --- !u!4 &1185659798036764846 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8674496423661080107, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
@@ -358,6 +371,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 212957873519126877, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
   m_PrefabInstance: {fileID: 7500269934271157893}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8854983752680993616 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1366128950864094677, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 7500269934271157893}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddc7d64c3d8c94dabbf879c603aa20c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedVehicleAudioRig
 --- !u!4 &8971595989958540349 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1483879730167573176, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}

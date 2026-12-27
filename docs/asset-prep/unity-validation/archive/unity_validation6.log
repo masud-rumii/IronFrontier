@@ -1,0 +1,722 @@
+Unity Editor version:    6000.7.1f1 (d6f3d73be958)
+Branch:                  6000.7/respin/6000.7.1f1-618ebe43abe6
+Build type:              Release
+Batch mode:              YES
+macOS version:           Version 27.4 (Build 26D5036l)
+Darwin version:          27.4.0
+Architecture:            arm64
+Running under Rosetta:   NO
+Available memory:        16384 MB
+Date:                    2026-12-27T03:47:11Z
+VBCSCompilerPreWarmer: watching VBCSCompiler (PID 58229)
+VBCSCompilerPreWarmer: pre-warm launched (dotnet PID 58231)
+VBCSCompiler prewarm took 2.80 ms
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-mmrumii" at "2026-12-27T03:47:11.318057Z"
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.19.0+4cc3dda
+  Session Id:              752983969acc4b48933dcb60f02e6240
+  Correlation Id:          7ec455d9a1a3f2c12c5af2cf6b13990a
+  External correlation Id: 7373447754964522924
+  Machine Id:              paJ2YAWiM80qWpta8vbnE3pn/Es=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-mmrumii" (connect: 0.00s, validation: 0.00s, handshake: 0.06s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-mmrumii-notifications" at "2026-12-27T03:47:11.378836Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: 18968574535637-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+[Licensing::Client] Successfully updated license, isAsync: True, time: 0.00
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Licensing Background thread has ended after 0.06s
+Launching external process: /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Helpers/PackageManager/Server/UnityPackageManager
+
+COMMAND LINE ARGUMENTS:
+/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/MacOS/Unity
+-batchmode
+-quit
+-projectPath
+/Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation
+-executeMethod
+ValidateAbramsImport.Run
+-logFile
+/Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/unity_validation6.log
+Successfully changed project path to: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation
+/Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-entities-archetype-allocator-budget=16777216"
+    "memorysetup-entities-query-allocator-budget=16777216"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-remapper-allocator-initial-capacity=32768"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-main-allocator-mimalloc-enabled=1"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+Logging is directed to a specific file, skipping project log.
+Player connection [8414354432]  Target information:
+
+Player connection [8414354432]  * "[IP] 192.168.0.113 [Port] 55504 [Flags] 2 [Guid] 2070566670 [EditorId] 2070566670 [Version] 1048832 [Id] OSXEditor(0,Masuds-Mac-mini.local) [Debug] 1 [PackageName] OSXEditor [ProjectName] Editor" 
+
+Player connection [8414354432] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [8414354432] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialising UDS system complete:
+  - System type: Client
+  - Resource namespace: cc4dcc25df1c319596b1f1267c37657c
+  - Shared memory size: 1073741824
+  - Command buffer id: 1052672
+  - Command buffer size: 8192
+  - Hashmap size: 4194304
+  - Service connected: false
+[Package Manager] Connected to IPC stream "Upm-58226" after 0.2 seconds.
+[Licensing::Client] Successfully resolved entitlement details
+Library Redirect Path: Library/
+Launching Unity Data Store - /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Helpers/Unity.DataStore 
+Unity Data Store artifact dir = Library/DataStore, working dir = /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidationUnity Data Store running and initialised
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Initialize engine version: 6000.7.1f1 (d6f3d73be958)
+[EntityIdStore] init: VM path (explicit commit), pageSize=16384, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Assets
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+ preferred device: Apple M4 (high power)
+Metal devices available: 1
+0: Apple M4 (high power)
+Using device Apple M4 (high power)
+Initializing Metal device caps: Apple M4
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+Initialize mono
+Mono path[0] = '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/Managed'
+Mono path[1] = '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/BCLExtensions/runtime/netstandard2.1'
+Mono path[2] = '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/MonoBleedingEdge/lib/mono/unityjit-macos'
+Mono config path = '/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56226
+CodeReloadManager initialized
+CrashpadIntegration: Crashpad handler started (pid=58226), handler: /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Helpers/UnityMacCrashHandler, reports: /var/folders/dg/r0hm3_5j3_n_11d_4swzj7cc0000gn/T/Unity/CrashReports/Crashpad
+ImportWorker Server TCP listen port: 0
+AcceleratorClientConnectionCallback - disconnected - :0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: /Applications/Unity/Hub/Editor/6000.7.1f1/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: /Applications/Unity/Hub/Editor/6000.7.1f1/PlaybackEngines/MacStandaloneSupport/UnityEditor.OSXStandalone.Extensions.dll
+Registered in 0.001069 seconds.
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-AbramsImportValidation
+Package Manager log level set to [2]
+Native extension for OSXStandalone target not found
+Native extension for WebGL target not found
+ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:False
+Scripting: successfully reloaded assembly
+- Finished resetting the current domain, in  0.535 seconds
+Domain Reload Profiling: 898ms
+	BeginReloadAssembly (94ms)
+		CreateAndSetChildDomain (19ms)
+	RebuildCommonClasses (3ms)
+	RebuildNativeTypeToScriptingClass (12ms)
+	initialDomainReloadingComplete (31ms)
+	LoadAllAssembliesAndSetupDomain (223ms)
+		LoadAssemblies (75ms)
+		TypeCache.Refresh (134ms)
+			TypeCache.ScanAssembly (124ms)
+		AnalyzeDomain (0ms)
+	FinalizeReload (536ms)
+		SetupLoadedEditorAssemblies (0ms)
+			BeforeProcessingInitializeOnLoad (80ms)
+			ProcessInitializeOnLoadAttributes (29ms)
+			ProcessInitializeOnLoadMethodAttributes (261ms)
+	Serialization: 41ms
+		Read: 41ms, 3663010 bytes
+		Write: 0ms, 0 bytes
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 64 packages:
+  Packages from [https://packages.unity.com]:
+    com.unity.ide.visualstudio@2.0.29 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.ide.visualstudio@42af3a235209)
+    com.unity.netcode.gameobjects@3.2.1 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.netcode.gameobjects@abbbc7a69bd0)
+    com.unity.netcode@7.2.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.netcode@7dc6df4b4f24)
+    com.unity.nuget.mono-cecil@1.11.6 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.nuget.mono-cecil@ecb9724e46ff)
+    com.unity.searcher@4.9.5 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.searcher@a463122f2c00)
+    com.unity.scriptablebuildpipeline@4.0.3 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.scriptablebuildpipeline@8387807a49fb)
+  Built-in packages:
+    com.unity.inputsystem@6.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.inputsystem@4c49d908688c)
+    com.unity.render-pipelines.universal@17.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.render-pipelines.universal@247aa70ceb10)
+    com.unity.test-framework@1.9.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.test-framework@952f6b43970a)
+    com.unity.transport@6.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.transport@f46ab93202a7)
+    com.unity.ugui@2.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.ugui@9bb0eab91bef)
+    com.unity.modules.accessibility@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.accessibility)
+    com.unity.modules.adaptiveperformance@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.adaptiveperformance)
+    com.unity.modules.ai@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.ai)
+    com.unity.modules.androidjni@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.androidjni)
+    com.unity.modules.animation@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.animation)
+    com.unity.modules.assetbundle@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.assetbundle)
+    com.unity.modules.audio@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.audio)
+    com.unity.modules.cloth@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.cloth)
+    com.unity.modules.director@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.director)
+    com.unity.modules.imageconversion@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.imageconversion)
+    com.unity.modules.imgui@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.imgui)
+    com.unity.modules.jsonserialize@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.jsonserialize)
+    com.unity.modules.localizationruntime@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.localizationruntime)
+    com.unity.modules.particlesystem@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.particlesystem)
+    com.unity.modules.physics@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.physics)
+    com.unity.modules.physics2d@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.physics2d)
+    com.unity.modules.physicscore2d@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.physicscore2d)
+    com.unity.modules.screencapture@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.screencapture)
+    com.unity.modules.smartstrings@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.smartstrings)
+    com.unity.modules.spritemask@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.spritemask)
+    com.unity.modules.terrain@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.terrain)
+    com.unity.modules.terrainphysics@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.terrainphysics)
+    com.unity.modules.tetgen@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.tetgen)
+    com.unity.modules.tilemap@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.tilemap)
+    com.unity.modules.timelinefoundation@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.timelinefoundation)
+    com.unity.modules.ui@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.ui)
+    com.unity.modules.uielements@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.uielements)
+    com.unity.modules.umbra@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.umbra)
+    com.unity.modules.unityanalytics@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.unityanalytics)
+    com.unity.modules.unitywebrequest@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.unitywebrequest)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.unitywebrequestassetbundle)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.unitywebrequestaudio)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.unitywebrequesttexture)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.unitywebrequestwww)
+    com.unity.modules.vectorgraphics@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.vectorgraphics)
+    com.unity.modules.vehicles@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.vehicles)
+    com.unity.modules.video@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.video)
+    com.unity.modules.wind@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.wind)
+    com.unity.modules.xr@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.xr)
+    com.unity.modules.subsystems@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.subsystems)
+    com.unity.modules.hierarchycore@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.hierarchycore)
+    com.unity.collections@6.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.collections@6d25d07c5a2e)
+    com.unity.burst@2.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.burst@626e66ab421b)
+    com.unity.mathematics@1.4.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.mathematics@8306a64d0cd6)
+    com.unity.ext.nunit@2.1.1 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.ext.nunit@f6178be85c6e)
+    com.unity.render-pipelines.core@17.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.render-pipelines.core@a871c6935568)
+    com.unity.shadergraph@17.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.shadergraph@1d84b66c6adc)
+    com.unity.render-pipelines.universal-config@17.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.render-pipelines.universal-config@767fc04a69c2)
+    com.unity.test-framework.performance@6.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.test-framework.performance@df7918ed21f5)
+    com.unity.graph-authoring@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.graph-authoring@9d7c80967034)
+    com.unity.profiling.core@1.0.3 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.profiling.core@9f367c25a5d3)
+    com.unity.entities@6.7.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.entities@86ae6ab35af8)
+    com.unity.modules.hierarchy@1.0.0 (location: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Library/PackageCache/com.unity.modules.hierarchy)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.01 seconds
+Assembly reference Packages/com.unity.entities/Unity.Scenes.Editor/Internals/Properties/Unity.Properties.Internals.asmref has no target assembly definition
+[ScriptCompilation] Requested script compilation because: AssetDatabase observed changes in script compilation related files
+Starting: /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/BuildPipeline/bee_backend --ipc --defer-dag-verification --dagfile="Library/Bee/200b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation
+DisplayProgressbar: Compiling Scripts
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.runtime.interopservices.windowsruntime has duplicate hint path. Ignoring "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/UnityReferenceAssemblies/unity-4.8-api/Facades/System.Runtime.InteropServices.WindowsRuntime.dll" in favor of "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/NetStandard/Extensions/2.0.0/System.Runtime.InteropServices.WindowsRuntime.dll"
+warn: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.componentmodel.composition has duplicate hint path. Ignoring "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/UnityReferenceAssemblies/unity-4.8-api/System.ComponentModel.Composition.dll" in favor of "/Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Resources/Scripting/NetStandard/compat/2.1.0/shims/netfx/System.ComponentModel.Composition.dll"
+  - EILPP : Assembly-CSharp-Editor : : 67ms (~57ms)
+    - EILPP : Assembly-CSharp-Editor : Cloner: 1ms 
+    - EILPP : Assembly-CSharp-Editor : ComponentDataPP: 5ms 
+    - EILPP : Assembly-CSharp-Editor : StaticTypeRegistryPostProcessor: 4ms 
+ExitCode: 0 Duration: 0s701ms
+[749/988    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+[984/988    0s] Csc Library/Bee/artifacts/200b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+/Users/emma.mcmillan/Sandbox/unity/Workspace/com.unity.netcode/Runtime/SourceGenerators/Source~/NetCodeSourceGenerator/Generators/NetCodeSourceGenerator.cs(146,1): info NetCode: Begin Processing assembly Assembly-CSharp-Editor
+/Users/emma.mcmillan/Sandbox/unity/Workspace/com.unity.netcode/Runtime/SourceGenerators/Source~/NetCodeSourceGenerator/Generators/NetCodeSourceGenerator.cs(162,1): info NetCode: End Processing assembly Assembly-CSharp-Editor.
+/Users/emma.mcmillan/Sandbox/unity/Workspace/com.unity.netcode/Runtime/SourceGenerators/Source~/NetCodeSourceGenerator/Generators/NetCodeSourceGenerator.cs(163,1): info NetCode: Timing:
+Total: 79.633917 msec
+[985/988    0s] ILPostProcess Library/Bee/artifacts/200b0aE.dag/post-processed/Assembly-CSharp-Editor.dll (+pdb)
+Processing assembly Library/Bee/artifacts/200b0aE.dag/Assembly-CSharp-Editor.dll, with 144 defines and 379 references
+processors: Unity.Entities.CodeGen.EntitiesILPostProcessors, Unity.Jobs.CodeGen.JobsILPostProcessor, Unity.Netcode.GameObjects.Editor.CodeGen.INetworkMessageILPP, Unity.Netcode.GameObjects.Editor.CodeGen.INetworkSerializableILPP, Unity.Netcode.GameObjects.Editor.CodeGen.NetworkBehaviourILPP, Unity.Netcode.GameObjects.Editor.CodeGen.RuntimeAccessModifiersILPP, Unity.Netcode.RPCs.CodeGen.RpcMethodPP, zzzUnity.Burst.CodeGen.BurstILPostProcessor
+1 processor(s) skipped this assembly
+running Unity.Entities.CodeGen.EntitiesILPostProcessors
+running Unity.Jobs.CodeGen.JobsILPostProcessor
+running Unity.Netcode.GameObjects.Editor.CodeGen.INetworkMessageILPP
+running Unity.Netcode.GameObjects.Editor.CodeGen.INetworkSerializableILPP
+running Unity.Netcode.GameObjects.Editor.CodeGen.NetworkBehaviourILPP
+running Unity.Netcode.GameObjects.Editor.CodeGen.RuntimeAccessModifiersILPP
+running Unity.Netcode.RPCs.CodeGen.RpcMethodPP
+[986/988    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[987/988    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (0.69 seconds), 5 items updated, 988 evaluated
+AssetDatabase: script compilation time: 1.214993s
+Total cache size 205209664
+Total cache size after purge 205209664, took 00:00:00.0788286
+Begin MonoManager ReloadAssembly
+Assembly reference Packages/com.unity.entities/Unity.Scenes.Editor/Internals/Properties/Unity.Properties.Internals.asmref has no target assembly definition
+Out-of-process importers: 'AudioImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'ComputeShaderImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'FBXImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'Mesh3DSImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'NativeFormatImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'PrefabImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'RayTracingShaderImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'ShaderImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'TextScriptImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'TextureImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'TrueTypeFontImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'VideoClipImporter' will import out-of-process when Parallel Import is enabled
+Out-of-process importers: 'VisualEffectImporter' will import out-of-process when Parallel Import is enabled
+ADB: OOP importers: queue -1003 composition: TextureImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue -1001 composition: ComputeShaderImporter, RayTracingShaderImporter, ShaderImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue -1000 composition: NativeFormatImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 2 composition: TrueTypeFontImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 100 composition: FBXImporter, Mesh3DSImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 150 composition: NativeFormatImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 198 composition: VisualEffectImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 199 composition: VisualEffectImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 200 composition: NativeFormatImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 1050 composition: TextScriptImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 1100 composition: AudioImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 1500 composition: PrefabImporter (only the named importers above run OOP; the rest stay in-process)
+ADB: OOP importers: queue 1700 composition: VideoClipImporter (only the named importers above run OOP; the rest stay in-process)
+'Packages/com.unity.render-pipelines.core/Editor/Deprecated.cs' contains partial class of Unity.Object, exactly 1 of the partial classes needs to be in a file with the same filename. This is to know the one that can be referenced from ie. GameObjects
+'Packages/com.unity.render-pipelines.core/Editor/Deprecated.cs' contains partial class of Unity.Object, exactly 1 of the partial classes needs to be in a file with the same filename. This is to know the one that can be referenced from ie. GameObjects
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+Native extension for OSXStandalone target not found
+Native extension for WebGL target not found
+TypeManager.Initialize took: 80ms
+ScheduleIndexationOnStartup MainProcess:True IndexOnStartup:True
+Scripting: successfully reloaded assembly
+- Finished resetting the current domain, in  0.650 seconds
+Domain Reload Profiling: 1148ms
+	BeginReloadAssembly (103ms)
+		DisableScriptedObjects (6ms)
+		CreateAndSetChildDomain (27ms)
+	RebuildCommonClasses (5ms)
+	RebuildNativeTypeToScriptingClass (8ms)
+	initialDomainReloadingComplete (31ms)
+	LoadAllAssembliesAndSetupDomain (350ms)
+		LoadAssemblies (132ms)
+		TypeCache.Refresh (72ms)
+			TypeCache.ScanAssembly (62ms)
+		AnalyzeDomain (34ms)
+			BuildScriptInfoCaches (32ms)
+	FinalizeReload (650ms)
+		SetupLoadedEditorAssemblies (0ms)
+			BeforeProcessingInitializeOnLoad (58ms)
+			ProcessInitializeOnLoadAttributes (196ms)
+			ProcessInitializeOnLoadMethodAttributes (142ms)
+		AwakeInstancesAfterBackupRestoration (8ms)
+	Serialization: 129ms
+		Read: 110ms, 9830811 bytes
+		Write: 18ms, 245304 bytes
+Launching external process: /Applications/Unity/Hub/Editor/6000.7.1f1/Unity.app/Contents/Helpers/UnityShaderCompiler
+Starting new worker id: 0 with log in /Users/mmrumii/.gemini/antigravity/brain/bebef86d-cc4b-4cf4-950d-523b20a82318/scratch/AbramsImportValidation/Logs/AssetImportWorkerHW0.log
+Importing 'GUID: 1844f754718174b0fa8ac859b4fb1c47 - Path: Assets/Abrams/Models/Abrams_LOD2.fbx' with importer (FBXImporter)
+Launched and connected shader compiler UnityShaderCompiler after 0.03 seconds
+Imported 'GUID: 1844f754718174b0fa8ac859b4fb1c47' -> (Import Result ID: '7d94c786d5530ab76ec50cfbf90bfa4b') in 0.085 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=2eda0123f346c8dac99da6b602beb637 DependenciesID=ef0385070c3e2bd2a31f8b2482ff761f StaticDependenciesID=a92c5525d9c8ef3f167b7386657099d7 
+Importing 'GUID: 4a354351a41224b13894c728b947c2b9 - Path: Assets/Abrams/Models/Abrams_LOD0.fbx' with importer (FBXImporter)
+Imported 'GUID: 4a354351a41224b13894c728b947c2b9' -> (Import Result ID: '0bad5668fa7657af706bc75da666df86') in 0.019 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=5a5a0ea7c4985820f6215dcf65c85569 DependenciesID=14fce59ed279f496ceb6cb4990bcd616 StaticDependenciesID=8721b3f29eb449ddfa5f9181dbb3a2e5 
+Importing 'GUID: 3f267b18e3fe74f6fba53b67e17de1ee - Path: Assets/Abrams/Models/Abrams_LOD1.fbx' with importer (FBXImporter)
+Imported 'GUID: 3f267b18e3fe74f6fba53b67e17de1ee' -> (Import Result ID: '3019f3a72eb5a9e44a76194f0fc15b9b') in 0.017 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=a225f880b01bb08065d22766c2346d5d DependenciesID=6198386d3be9694a54153817d760e459 StaticDependenciesID=11b44e93b5666dea3b99d6d722c91d2f 
+
+Asset Pipeline Refresh (id=b479c8cbc4d354171917a0f37091bbce): Total: 2.987 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	(Values over 0.05ms)
+	Summary:
+		Imports: total=3 (actual=3, local cache=0, cache server=0)
+		Asset DB Process Time: managed=4 ms, native=1150 ms
+		Asset DB Callback time: managed=88 ms, native=11 ms
+		Scripting: domain reloads=1, domain reload time=515 ms, compile time=1216 ms, other=0 ms
+		Serialization: total=140.350 ms / 25293.2 KB (read=115.503 ms / 23352.5 KB, write=24.847 ms / 1940.7 KB)
+		Project Asset Count: scripts=1529, non-scripts=2529
+		Asset File Changes: new=0, changed=4, moved=0, deleted=0
+		Scan Filter Count: 1
+	InvokePackagesCallback: 9.208ms
+	ApplyChangesToAssetFolders: 0.219ms
+	Scan: 192.282ms
+	Collect global state as custom dependencies: 9.961ms
+	OnSourceAssetsModified: 0.273ms
+	CategorizeScriptCompilationAssets: 21.106ms
+	ProcessAssetsWithTransientArtifactChanges: 29.846ms
+	CategorizeAssets: 35.430ms
+	CompileScripts: 1215.903ms
+	ImportOutOfDateAssets: 779.750ms (654.441ms without children)
+		ImportManagerImport: 122.184ms (0.646ms without children)
+		UnloadImportedAssets: 0.510ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.418ms
+		ImportSchedulerStart: 2.170ms
+	PostProcessAllAssets: 90.312ms
+		VCAutoAddAssetPostprocess 0.434ms
+		MonoPostProcessAllAssets: 88.701ms
+			AssetPostprocessor.OnPostprocessAllAssets 46.025ms
+			StyleCatalogPostProcessor.OnPostprocessAllAssets 8.810ms
+			UniversalRenderPipelineGlobalSettingsPostprocessor.OnPostprocessAllAssets 7.311ms
+			SyncVS.PostprocessSyncProject 5.039ms
+			NetworkPrefabProcessor.OnPostprocessAllAssets 3.609ms
+			BuilderAssetPostprocessor.OnPostprocessAllAssets 3.211ms
+			SceneAssetPostProcessor.OnPostprocessAllAssets 1.520ms
+			ShaderGraphAssetPostProcessor.OnPostprocessAllAssets 0.869ms
+			AssetChangedListener.OnPostprocessAllAssets 0.829ms
+			SpeedTree9Postprocessor.OnPostprocessAllAssets 0.742ms
+			EditModeScopePostprocessor.OnPostprocessAllAssets 0.722ms
+			RetainedModeAssetPostprocessor.OnPostprocessAllAssets 0.577ms
+			RenderPipelineGlobalSettingsPostprocessor.OnPostprocessAllAssets 0.503ms
+			ResourceTableCollectionPostprocessor.OnPostprocessAllAssets 0.430ms
+			MaterialPostprocessor.OnPostprocessAllAssets 0.345ms
+			ShaderReflectionAssetPostProcessor.OnPostprocessAllAssets 0.227ms
+			RoslynAnalyzerAssetWatcher.OnPostprocessAllAssets 0.226ms
+			ArtifactBrowserPostProcessor.OnPostprocessAllAssets 0.167ms
+			TextAssetPostProcessor.OnPostprocessAllAssets 0.167ms
+			ConfigAssetsTracker.OnPostprocessAllAssets 0.166ms
+			InputActionAssetPostprocessor.OnPostprocessAllAssets 0.163ms
+			PostProcessor.OnPostprocessAllAssets 0.161ms
+			AudioMixerPostprocessor.OnPostprocessAllAssets 0.141ms
+			ReferencedClipsPostProcessor.OnPostprocessAllAssets 0.134ms
+			TMPro_TexturePostProcessor.OnPostprocessAllAssets 0.128ms
+			TerrainToolbarOverlayPostProcessor.OnPostprocessAllAssets 0.126ms
+			InputActionJsonNameModifierAssetProcessor.OnPostprocessAllAssets 0.121ms
+			AssetEvents.OnPostprocessAllAssets 0.102ms
+			WindowAssetPostprocessingWatcher.OnPostprocessAllAssets 0.098ms
+			Postprocessor.OnPostprocessAllAssets 0.094ms
+			ProjectSettingsPostprocessor.OnPostprocessAllAssets 0.091ms
+			AssetDatabaseCallbacks.OnPostprocessAllAssets 0.081ms
+			SpeedTreePostProcessor.OnPostprocessAllAssets 0.074ms
+			TextCoreAssetPostprocessor.OnPostprocessAllAssets 0.067ms
+			ThemePostprocessor.OnPostprocessAllAssets 0.060ms
+			AudioContainerPostProcessor.OnPostprocessAllAssets 0.051ms
+	PostAssetChangesProfiler: 1.158ms
+	UnloadStreamsBegin: 0.466ms
+	PersistCurrentRevisions: 0.100ms
+	GenerateScriptTypeHashes: 0.801ms
+	GenerateScriptTypeSerializationHashes: 1.604ms
+	Untracked: 599.191ms
+
+Application.AssetDatabase Initial Refresh End
+Shader Hidden/ChartRasterizerHardware is not supported: GPU does not support conservative rasterization
+Shader Hidden/ChartRasterizerHardware is not supported: GPU does not support conservative rasterization
+Scanning for USB devices : 0.159ms
+Initializing Unity extensions:
+2026-12-27 09:47:16.192 Unity[58226:2562115] NSEventModifierFlagFunction specified to -setKeyEquivalentModifierMask: for item <NSMenuItem: 0x7cde4ad040 Toggle Lag Spike Simulation, ke='Command-F12'>, but is only supported for system-provided menu items; will not be used
+2026-12-27 09:47:16.194 Unity[58226:2562115] NSEventModifierFlagFunction specified to -setKeyEquivalentModifierMask: for item <NSMenuItem: 0x7cde4cd400 SDF, ke='Command-F12'>, but is only supported for system-provided menu items; will not be used
+2026-12-27 09:47:16.231 Unity[58226:2562115] NSEventModifierFlagFunction specified to -setKeyEquivalentModifierMask: for item <NSMenuItem: 0x7cde4ad900 Toggle Lag Spike Simulation, ke='Command-F12'>, but is only supported for system-provided menu items; will not be used
+2026-12-27 09:47:16.233 Unity[58226:2562115] NSEventModifierFlagFunction specified to -setKeyEquivalentModifierMask: for item <NSMenuItem: 0x7cde4cb160 SDF, ke='Command-F12'>, but is only supported for system-provided menu items; will not be used
+Unloading 65 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 6700 unused Assets / (10.5 MB). Loaded Objects now: 7286.
+Memory consumption went from 277.1 MB to 266.6 MB.
+Total: 8.903000 ms (FindLiveObjects: 0.395959 ms CreateObjectMapping: 0.103208 ms MarkObjects: 6.521583 ms  DeleteObjects: 1.812375 ms)
+
+Serialization during EditorStartup: 210.80 ms / 37896.1 KB (read 185.95 ms / 35955.3 KB, write 24.85 ms / 1940.7 KB)
+	DomainReload: 170.58 ms / 13417.1 KB (read 152.43 ms / 13177.6 KB, write 18.15 ms / 239.6 KB)
+Asset Pipeline Refresh (id=601db0867330b4faaacea0e75240efb3): Total: 0.073 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: 1844f754718174b0fa8ac859b4fb1c47 - Path: Assets/Abrams/Models/Abrams_LOD2.fbx' with importer (FBXImporter)
+Imported 'GUID: 1844f754718174b0fa8ac859b4fb1c47' -> (Import Result ID: '6eaf30e10ed90bcea86127efa68532a4') in 0.019 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=9b50ba75d7d61c3cdfcf0e04a34cf1aa DependenciesID=b6f689a960dae259b3f58c7669a27891 StaticDependenciesID=a92c5525d9c8ef3f167b7386657099d7 
+Importing 'GUID: 4a354351a41224b13894c728b947c2b9 - Path: Assets/Abrams/Models/Abrams_LOD0.fbx' with importer (FBXImporter)
+Imported 'GUID: 4a354351a41224b13894c728b947c2b9' -> (Import Result ID: 'e12b52c6f2c66a49e1637427ea1f948e') in 0.019 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=0cfef0e8fa4fe9a3461bf2b44e62fd55 DependenciesID=eb7af9e1de333e11e05a54638ab86a5e StaticDependenciesID=8721b3f29eb449ddfa5f9181dbb3a2e5 
+Importing 'GUID: 3f267b18e3fe74f6fba53b67e17de1ee - Path: Assets/Abrams/Models/Abrams_LOD1.fbx' with importer (FBXImporter)
+Imported 'GUID: 3f267b18e3fe74f6fba53b67e17de1ee' -> (Import Result ID: '16cecb548d9b1a5050439c4e474886a2') in 0.017 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=fda660589ace0dbf5827e9d8d271bed5 DependenciesID=e7646fc058766c4dc36f9b1aa5612ced StaticDependenciesID=11b44e93b5666dea3b99d6d722c91d2f 
+Asset Pipeline Refresh (id=9fc3db939f0934a6784d4753a7b98645): Total: 0.103 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=a5c3f1dd3f1264febb7809d6516c619f): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=fd1e3fd9e861342888d5978c028edc7a): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=d9e0219a18382495db52252bba2c0e8e): Total: 0.035 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Importing 'GUID: 95f97e935c092424d81c66ee2ae11214 - Path: Assets/Abrams/Textures/Abrams_Body_BaseColor.png' with importer (TextureImporter)
+Imported 'GUID: 95f97e935c092424d81c66ee2ae11214' -> (Import Result ID: '0b50b66cfccc00a2ad22413fd2afda05') in 0.282 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=7812490b13406bc2586f00a0d5a8cb71 DependenciesID=dc2a45033bc65cb572d9552edf8b5241 StaticDependenciesID=19a5c7c5b79fc393a493822cbf030dbf 
+
+Asset Pipeline Refresh (id=3c116a748847f427197111bef5c84f4d): Total: 0.330 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+	(Values over 0.05ms)
+	Summary:
+		Imports: total=14 (actual=0, local cache=14, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=324 ms
+		Asset DB Callback time: managed=3 ms, native=1 ms
+		Scripting: domain reloads=0, domain reload time=0 ms, compile time=0 ms, other=0 ms
+		Serialization: total=2.366 ms / 9236.0 KB (read=0.917 ms / 3612.2 KB, write=1.448 ms / 5623.8 KB)
+		Project Asset Count: scripts=1529, non-scripts=2529
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 4
+	ApplyChangesToAssetFolders: 0.086ms
+	Scan: 5.698ms
+	Collect global state as custom dependencies: 0.077ms
+	ProcessAssetsWithTransientArtifactChanges: 0.051ms
+	CategorizeAssets: 24.948ms
+	ImportOutOfDateAssets: 291.679ms (0.173ms without children)
+		ImportManagerImport: 283.059ms (0.224ms without children)
+		ReloadNativeAssets: 0.061ms
+		UnloadImportedAssets: 0.554ms
+		ReloadImportedAssets: 6.990ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.603ms
+		ImportSchedulerStart: 0.421ms
+	PostProcessAllAssets: 3.684ms
+		XRBuildSystem.XRAssetImported 0.073ms
+		MonoPostProcessAllAssets: 3.160ms
+			TMPro_TexturePostProcessor.OnPostprocessAllAssets 0.950ms
+			SyncVS.PostprocessSyncProject 0.543ms
+			TextAssetPostProcessor.OnPostprocessAllAssets 0.523ms
+			ShaderGraphAssetPostProcessor.OnPostprocessAllAssets 0.323ms
+			NetworkPrefabProcessor.OnPostprocessAllAssets 0.137ms
+			AssetPostprocessor.OnPostprocessAllAssets 0.095ms
+			PostProcessor.OnPostprocessAllAssets 0.080ms
+			InputActionAssetPostprocessor.OnPostprocessAllAssets 0.054ms
+	PostAssetChangesProfiler: 0.562ms
+	GatherAllCurrentPrimaryImportResultRevisions: 0.069ms
+	PersistCurrentRevisions: 0.196ms
+	Untracked: 2.421ms
+
+Importing 'GUID: 7be030f6d92684a3e96bf4dc0c6eb799 - Path: Assets/Abrams/Textures/Abrams_Body_Normal.png' with importer (TextureImporter)
+Imported 'GUID: 7be030f6d92684a3e96bf4dc0c6eb799' -> (Import Result ID: 'b3cfe23d4f7eff2a6da2c41e205c7133') in 0.634 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=41c01d4d7155c291d85b6fdd59179a6c DependenciesID=22d459454d5bbb28e8429526b820f0b9 StaticDependenciesID=9af2798a382907f3609f6d351090d13b 
+
+Asset Pipeline Refresh (id=ff12a771c72eb42bc80108529704a8fb): Total: 0.646 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+	(Values over 0.05ms)
+	Summary:
+		Imports: total=4 (actual=1, local cache=3, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=644 ms
+		Asset DB Callback time: managed=0 ms, native=0 ms
+		Scripting: domain reloads=0, domain reload time=0 ms, compile time=0 ms, other=0 ms
+		Serialization: total=1.767 ms / 7015.1 KB (read=0.401 ms / 1472.1 KB, write=1.366 ms / 5543.0 KB)
+		Project Asset Count: scripts=1529, non-scripts=2529
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 4
+	ApplyChangesToAssetFolders: 0.063ms
+	Scan: 3.216ms
+	CategorizeAssets: 1.217ms
+	ImportOutOfDateAssets: 637.907ms (0.092ms without children)
+		ImportManagerImport: 636.839ms (0.196ms without children)
+		UnloadImportedAssets: 0.430ms
+		ReloadImportedAssets: 1.962ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.283ms
+		ImportSchedulerStart: 0.222ms
+	PostProcessAllAssets: 0.992ms
+		XRBuildSystem.XRAssetImported 0.072ms
+		MonoPostProcessAllAssets: 0.824ms
+			SyncVS.PostprocessSyncProject 0.420ms
+			ShaderGraphAssetPostProcessor.OnPostprocessAllAssets 0.100ms
+	PostAssetChangesProfiler: 0.345ms
+	GatherAllCurrentPrimaryImportResultRevisions: 0.070ms
+	PersistCurrentRevisions: 0.082ms
+	Untracked: 1.501ms
+
+Worker ready: AssetImportWorkerHW0 0
+Importing 'GUID: cab63b3166fa34917b5f78b0268ae51e - Path: Assets/Abrams/Textures/Abrams_Body_MetallicSmoothness.png' with importer (TextureImporter)
+Imported 'GUID: cab63b3166fa34917b5f78b0268ae51e' -> (Import Result ID: 'd499dd54332c0066b73cf7e4f0143fbd') in 0.512 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=6b363ad4ae54558ed7cbd6c7618f02cd DependenciesID=de83b4492b5bd59bc27b21eb980a91bc StaticDependenciesID=8b5e67363afaf6c3893549412e3d888c 
+
+Asset Pipeline Refresh (id=d34c5ed53d64c4180859499b9f62c5f8): Total: 0.519 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+	(Values over 0.05ms)
+	Summary:
+		Imports: total=1 (actual=1, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=517 ms
+		Asset DB Callback time: managed=0 ms, native=0 ms
+		Scripting: domain reloads=0, domain reload time=0 ms, compile time=0 ms, other=0 ms
+		Serialization: total=0.838 ms / 5543.6 KB (read=0.017 ms / 0.6 KB, write=0.822 ms / 5543.0 KB)
+		Project Asset Count: scripts=1529, non-scripts=2529
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
+		Scan Filter Count: 4
+	ApplyChangesToAssetFolders: 0.053ms
+	Scan: 2.591ms
+	CategorizeAssets: 0.733ms
+	ImportOutOfDateAssets: 513.051ms (0.082ms without children)
+		ImportManagerImport: 512.419ms (0.162ms without children)
+		UnloadImportedAssets: 0.059ms
+		ReloadImportedAssets: 0.137ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.254ms
+		ImportSchedulerStart: 0.196ms
+	PostProcessAllAssets: 0.798ms
+		XRBuildSystem.XRAssetImported 0.067ms
+		MonoPostProcessAllAssets: 0.689ms
+			SyncVS.PostprocessSyncProject 0.402ms
+			ShaderGraphAssetPostProcessor.OnPostprocessAllAssets 0.056ms
+	PostAssetChangesProfiler: 0.386ms
+	GatherAllCurrentPrimaryImportResultRevisions: 0.070ms
+	PersistCurrentRevisions: 0.080ms
+	Untracked: 1.096ms
+
+Importing 'GUID: 200571ed6a0464a4ca81d723ad13bc85 - Path: Assets/Abrams/Textures/Abrams_Track_BaseColor.png' with importer (TextureImporter)
+Imported 'GUID: 200571ed6a0464a4ca81d723ad13bc85' -> (Import Result ID: '1ff10115950efff2e3b7748a2825e3c1') in 0.019 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=7af7dfd8bbc7cc51a14aa8fb433e1c91 DependenciesID=09f7ab47b743b47502b806e1023a3193 StaticDependenciesID=a09de8a91d61b00efd464a8545e1f002 
+Asset Pipeline Refresh (id=46fa800b5bf504268bbe7c7ed25e9af3): Total: 0.029 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: 965639dd519874f2bb3f281355f1d8dc - Path: Assets/Abrams/Textures/Abrams_Track_Normal.png' with importer (TextureImporter)
+Imported 'GUID: 965639dd519874f2bb3f281355f1d8dc' -> (Import Result ID: '6e8aa30632929e20fa8dececcd275320') in 0.048 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=30075b085bfb0ca5bcd0b60e02fc0801 DependenciesID=54e55f289c73fe843fabda22daebe344 StaticDependenciesID=9690bfbd112bddc8485c5a8daa89711e 
+Asset Pipeline Refresh (id=3cada8dd1614c4f5ba330677e7aa389f): Total: 0.058 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: c7d50c92098ac41108acdbaa08b9e0b4 - Path: Assets/Abrams/Textures/Abrams_Track_MetallicSmoothness.png' with importer (TextureImporter)
+Imported 'GUID: c7d50c92098ac41108acdbaa08b9e0b4' -> (Import Result ID: 'f3ca75b881794ed1021f2d015f6cdd2b') in 0.034 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=84d4f40c2917f8493dcaa61dc55212c6 DependenciesID=803bfd46172b600552d67074fe7e5b4b StaticDependenciesID=6ec0af02949a16b5456fc341842abe58 
+Asset Pipeline Refresh (id=5544acb5cd69f4c0cbd92f1588747a89): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[ValidateAbramsImport] Total measured Texture2D runtime memory: 34.01 MiB (35657952 bytes)
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:ConfigureAndInspectTextures (System.Collections.Generic.List`1<string>) (at Assets/Editor/ValidateAbramsImport.cs:165)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:42)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 165)
+
+Importing 'GUID: 4a354351a41224b13894c728b947c2b9 - Path: Assets/Abrams/Models/Abrams_LOD0.fbx' with importer (FBXImporter)
+Imported 'GUID: 4a354351a41224b13894c728b947c2b9' -> (Import Result ID: '0bad5668fa7657af706bc75da666df86') in 0.019 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=5a5a0ea7c4985820f6215dcf65c85569 DependenciesID=14fce59ed279f496ceb6cb4990bcd616 StaticDependenciesID=8721b3f29eb449ddfa5f9181dbb3a2e5 
+Asset Pipeline Refresh (id=b37974dbe633841b58f73433d65fcde7): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: 3f267b18e3fe74f6fba53b67e17de1ee - Path: Assets/Abrams/Models/Abrams_LOD1.fbx' with importer (FBXImporter)
+Imported 'GUID: 3f267b18e3fe74f6fba53b67e17de1ee' -> (Import Result ID: '3019f3a72eb5a9e44a76194f0fc15b9b') in 0.017 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=a225f880b01bb08065d22766c2346d5d DependenciesID=6198386d3be9694a54153817d760e459 StaticDependenciesID=11b44e93b5666dea3b99d6d722c91d2f 
+Asset Pipeline Refresh (id=4e65d3182c01f472d81e853836360156): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: 1844f754718174b0fa8ac859b4fb1c47 - Path: Assets/Abrams/Models/Abrams_LOD2.fbx' with importer (FBXImporter)
+Imported 'GUID: 1844f754718174b0fa8ac859b4fb1c47' -> (Import Result ID: '7d94c786d5530ab76ec50cfbf90bfa4b') in 0.015 seconds [static and dynamic dependencies]. Details - ImportResultOutputID=2eda0123f346c8dac99da6b602beb637 DependenciesID=ef0385070c3e2bd2a31f8b2482ff761f StaticDependenciesID=a92c5525d9c8ef3f167b7386657099d7 
+Asset Pipeline Refresh (id=f76845be6fc964748bf38fa892308a62): Total: 0.022 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=fa86f337d63b94af9aa5f75a539693b5): Total: 0.020 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: 938c8b340fddb4615bbb544fad2ada16 - Path: Assets/Abrams/Mat_Abrams_Body.mat' with importer (NativeFormatImporter)
+Imported 'GUID: 938c8b340fddb4615bbb544fad2ada16' -> (Import Result ID: '66fe87937d4349824758ee3621472e3e') in 0.001 seconds [static dependencies only]. Details - ImportResultOutputID=00c66bf00117a44698d6b1af9f646d5b DependenciesID=6786ade7f1ce236c5b9a8c2437c90950 StaticDependenciesID=97b24b759695f028c2123f4f532da295 
+Asset Pipeline Refresh (id=d546be9a8f9e847c18d4c066f09798a2): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[ValidateAbramsImport] Material Assets/Abrams/Mat_Abrams_Body.mat shader=Universal Render Pipeline/Lit keywords=[_METALLICSPECGLOSSMAP,_NORMALMAP] baseMap=True bump=True metGloss=True
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:CreateUrpLitMaterial (string,string,bool,System.Collections.Generic.List`1<string>) (at Assets/Editor/ValidateAbramsImport.cs:198)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:67)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 198)
+
+Asset Pipeline Refresh (id=8c01cf119fca44f2f982af6fcfe0074c): Total: 0.020 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Importing 'GUID: d42861a4957c5492fa9e7bd07e128b97 - Path: Assets/Abrams/Mat_Abrams_Track.mat' with importer (NativeFormatImporter)
+Imported 'GUID: d42861a4957c5492fa9e7bd07e128b97' -> (Import Result ID: 'c1a82eeee74853d62422018f0eb2f908') in 0.000 seconds [static dependencies only]. Details - ImportResultOutputID=580a4d4f3dcc3f2f85702abc72a1f4b3 DependenciesID=3683fc15ff973cb1923b8ea847ecb348 StaticDependenciesID=26d47eefd57b887939fa2436a9473027 
+Asset Pipeline Refresh (id=73d4c7900948144629151b1e074bf63b): Total: 0.025 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[ValidateAbramsImport] Material Assets/Abrams/Mat_Abrams_Track.mat shader=Universal Render Pipeline/Lit keywords=[_METALLICSPECGLOSSMAP,_NORMALMAP] baseMap=True bump=True metGloss=True
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:CreateUrpLitMaterial (string,string,bool,System.Collections.Generic.List`1<string>) (at Assets/Editor/ValidateAbramsImport.cs:198)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:68)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 198)
+
+Importing 'GUID: 00000000000000009000000000000000 - Path: ProjectSettings/QualitySettings.asset' with importer (LibraryAssetImporter)
+Imported 'GUID: 00000000000000009000000000000000' -> (Import Result ID: '6faa78d03d15ddbdbc5754a99fe74f41') in 0.000 seconds [static dependencies only]. Details - ImportResultOutputID=dc8acf91b4f064aef5255f9a71ff34fa DependenciesID=0e56b9ded40de8a7c7fba5fa62173c05 StaticDependenciesID=4cb33fb702c28619ebe716159ba90749 
+Importing 'GUID: 00000000000000006100000000000000 - Path: ProjectSettings/GraphicsSettings.asset' with importer (LibraryAssetImporter)
+Imported 'GUID: 00000000000000006100000000000000' -> (Import Result ID: 'e938591175b565298f71cba5e2d53edc') in 0.000 seconds [static dependencies only]. Details - ImportResultOutputID=5d7cf85b925bc143a7d68fe61a4c63a6 DependenciesID=311254a3b49cb4259b857a62ae806cdd StaticDependenciesID=8042fc1e546bc49ddd798791e7352d38 
+Importing 'GUID: 938c8b340fddb4615bbb544fad2ada16 - Path: Assets/Abrams/Mat_Abrams_Body.mat' with importer (NativeFormatImporter)
+Imported 'GUID: 938c8b340fddb4615bbb544fad2ada16' -> (Import Result ID: 'f0c34070e744457d81143d96c1e4e8bd') in 0.000 seconds [static dependencies only]. Details - ImportResultOutputID=00c66bf00117a44698d6b1af9f646d5b DependenciesID=c01d78a7768e179e857d13999c125986 StaticDependenciesID=fa242a72ad99abd8ee289fcb7f6bf159 
+Importing 'GUID: d42861a4957c5492fa9e7bd07e128b97 - Path: Assets/Abrams/Mat_Abrams_Track.mat' with importer (NativeFormatImporter)
+Imported 'GUID: d42861a4957c5492fa9e7bd07e128b97' -> (Import Result ID: '3978163dfa8f0e263567e34afba44b40') in 0.000 seconds [static dependencies only]. Details - ImportResultOutputID=580a4d4f3dcc3f2f85702abc72a1f4b3 DependenciesID=9838250d59491fe05f09004fe023b493 StaticDependenciesID=6f3a638103d86e373eaf0e2b18f1248a 
+Asset Pipeline Refresh (id=49a12408d46ab4ea4bae29d9180d8dca): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Unloading 4 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 619 unused Assets / (19.3 MB). Loaded Objects now: 7287.
+Memory consumption went from 262.3 MB to 243.0 MB.
+Total: 6.137708 ms (FindLiveObjects: 0.225875 ms CreateObjectMapping: 0.054500 ms MarkObjects: 5.501291 ms  DeleteObjects: 0.288000 ms)
+
+[ValidateAbramsImport] Raw imported root transform for Abrams_LOD0: pos=(0.00, 0.00, 0.00) rot=(0.00, 0.00, 0.00) localRot=(0.00, 0.00, 0.00) scale=(1.00, 1.00, 1.00)
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:InstantiateAndAssignMaterials (string,string,UnityEngine.Material,UnityEngine.Material,System.Collections.Generic.List`1<string>) (at Assets/Editor/ValidateAbramsImport.cs:210)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:75)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 210)
+
+[ValidateAbramsImport] Raw imported root transform for Abrams_LOD1: pos=(0.00, 0.00, 0.00) rot=(0.00, 0.00, 0.00) localRot=(0.00, 0.00, 0.00) scale=(1.00, 1.00, 1.00)
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:InstantiateAndAssignMaterials (string,string,UnityEngine.Material,UnityEngine.Material,System.Collections.Generic.List`1<string>) (at Assets/Editor/ValidateAbramsImport.cs:210)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:76)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 210)
+
+[ValidateAbramsImport] Raw imported root transform for Abrams_LOD2: pos=(0.00, 0.00, 0.00) rot=(0.00, 0.00, 0.00) localRot=(0.00, 0.00, 0.00) scale=(1.00, 1.00, 1.00)
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:InstantiateAndAssignMaterials (string,string,UnityEngine.Material,UnityEngine.Material,System.Collections.Generic.List`1<string>) (at Assets/Editor/ValidateAbramsImport.cs:210)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:77)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 210)
+
+[ValidateAbramsImport] COMPLETE. errors=0 warnings=0
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/unity/unity/Runtime/Export/Scripting/StackTrace.cs:23)
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+ValidateAbramsImport:Run () (at Assets/Editor/ValidateAbramsImport.cs:88)
+
+(Filename: Assets/Editor/ValidateAbramsImport.cs Line: 88)
+
+MonoPathRemapper: Attempts to remap: 17030; Successful remaps: 26
+Serialized file version minimum: 0, current 26
+Thread 0x791fe1f000 may have been prematurely finalized
+Importing 'GUID: d42861a4957c5492fa9e7bd07e128b97 - Path: Assets/Abrams/Mat_Abrams_Track.mat' with importer (NativeFormatImporter)
+Imported 'GUID: d42861a4957c5492fa9e7bd07e128b97' -> (Import Result ID: '3978163dfa8f0e263567e34afba44b40') in 0.001 seconds [static dependencies only]. Details - ImportResultOutputID=580a4d4f3dcc3f2f85702abc72a1f4b3 DependenciesID=9838250d59491fe05f09004fe023b493 StaticDependenciesID=6f3a638103d86e373eaf0e2b18f1248a 
+Asset Pipeline Refresh (id=4fbd0948c37b84930b8076ac8179ed2d): Total: 0.008 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Input System module state changed to: ShutdownInProgress.
+Input Polling Thread exited.
+Input System module state changed to: Shutdown.
+Thread 0x16da53000 may have been prematurely finalized
+Thread 0x16dadf000 may have been prematurely finalized
+Thread 0x16dbf7000 may have been prematurely finalized
+Thread 0x16dc83000 may have been prematurely finalized
+Thread 0x16db6b000 may have been prematurely finalized
+Thread 0x16dd0f000 may have been prematurely finalized
+Thread 0x16dd9b000 may have been prematurely finalized
+Thread 0x16de27000 may have been prematurely finalized
+Thread 0x16deb3000 may have been prematurely finalized
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+[Licensing::IpcConnector] LicenseClient-mmrumii-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-mmrumii channel disconnected successfully.
+Shut down UDS service system complete
+debugger-agent: Unable to listen on 42
+Lingering sessions upon destruction of worker manager
+Unity Data Store service was successfully shut down
+UDS shutting down local client system
+AcceleratorClientConnectionCallback - disconnected - :0
+Cleanup mono
+CodeReloadManager destroyed
+[Unity Package Manager (Upm)]
+Application terminated due to an uncaught exception:
+  Error: write EPIPE
+    at WriteWrap.onWriteComplete [as oncomplete] (node:internal/stream_base_commons:51:19) {
+  errno: -32,
+  code: 'EPIPE',
+  syscall: 'write'
+}

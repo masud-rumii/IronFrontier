@@ -1088,7 +1088,7 @@ MonoBehaviour:
   NetworkConfig:
     ProtocolVersion: 0
     NetworkTransport: {fileID: 449715567}
-    PlayerPrefab: {fileID: 4273226745948276581, guid: 9d7afb125b7dd4a25af440e83c968fa5, type: 3}
+    PlayerPrefab: {fileID: 2203898622488403422, guid: 25ccdfc7292a742cd96cad117a806994, type: 3}
     Prefabs:
       NetworkPrefabsLists: []
     TickRate: 60
@@ -1704,12 +1704,12 @@ MonoBehaviour:
   terrainForClearance: {fileID: 89639857}
   thirdPersonFov: 60
   gunnerFov: 40
-  defaultDistance: 9
-  minDistance: 4
-  maxDistance: 18
-  thirdPersonPivotHeight: 1.65
-  gunnerLocalHeight: 0.72
-  gunnerLocalForward: 0.65
+  defaultDistance: 12.5
+  minDistance: 6
+  maxDistance: 22
+  thirdPersonPivotHeight: 1.79
+  gunnerLocalHeight: 1.18
+  gunnerLocalForward: 1.65
   followSmoothTime: 0.02
   modeBlendSpeed: 9
   freeLookReturnSpeed: 12
@@ -2168,8 +2168,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.05
-    m_NormalBias: 0.4
+    m_Bias: 0.08
+    m_NormalBias: 0.45
     m_NearPlane: 0.2
     m_CullingMatrixOverride:
       e00: 1

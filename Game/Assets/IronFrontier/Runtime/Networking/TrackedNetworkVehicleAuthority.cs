@@ -29,6 +29,7 @@ namespace IronFrontier.Networking
         private static readonly int ColorId = Shader.PropertyToID("_Color");
 
         [Header("Scene Hierarchy")]
+        [SerializeField] private TrackedVehicleVisualRig visualRig;
         [SerializeField] private Transform visualHull;
         [SerializeField] private Transform turretPivot;
         [SerializeField] private Transform barrelPivot;
@@ -118,10 +119,11 @@ namespace IronFrontier.Networking
         public int StaleSequenceCount => _staleNet.Value;
         public int RateLimitedCount => _rateLimitNet.Value;
 
-        public Transform TurretPivot => turretPivot;
-        public Transform BarrelPivot => barrelPivot;
-        public Transform MuzzlePoint => muzzlePoint;
+        public Transform TurretPivot => visualRig != null && visualRig.TurretPivot != null ? visualRig.TurretPivot : turretPivot;
+        public Transform BarrelPivot => visualRig != null && visualRig.BarrelPivot != null ? visualRig.BarrelPivot : barrelPivot;
+        public Transform MuzzlePoint => visualRig != null && visualRig.MuzzlePoint != null ? visualRig.MuzzlePoint : muzzlePoint;
         public Transform CameraTarget => cameraTarget != null ? cameraTarget : transform;
+        public TrackedVehicleVisualRig VisualRig => visualRig;
         public TrackedArticulatedVehicleSimulator Simulator => _simulator;
         public TrackedVehicleAimStateSnapshot AuthoritativeState => _simulator != null ? _simulator.CurrentState : _currAuthState;
         public TrackedVehicleAimStateSnapshot PresentedState => _lastPresentedState;
@@ -189,10 +191,42 @@ namespace IronFrontier.Networking
             obstacleMask = obstacle;
         }
 
+        public void ConfigureAbramsPrefab(
+            TrackedVehicleVisualRig rig,
+            Transform camTarget,
+            TrackedVehicleProfile simProfile,
+            TurretAimProfile aimProfile,
+            LayerMask ground,
+            LayerMask obstacle)
+        {
+            visualRig = rig;
+            visualHull = rig != null ? rig.VisualHull : null;
+            turretPivot = rig != null ? rig.TurretPivot : null;
+            barrelPivot = rig != null ? rig.BarrelPivot : null;
+            muzzlePoint = rig != null ? rig.MuzzlePoint : null;
+            wheelVisuals = rig != null ? rig.RoadWheels : null;
+            cameraTarget = camTarget;
+            vehicleProfile = simProfile;
+            turretProfile = aimProfile;
+            groundMask = ground;
+            obstacleMask = obstacle;
+            if (rig != null && rig.VisualProfile != null)
+            {
+                localHullColor = rig.VisualProfile.defaultAccentColor;
+                remoteHullColor = rig.VisualProfile.remoteAccentColor;
+                secondaryRemoteHullColor = rig.VisualProfile.secondaryRemoteAccentColor;
+            }
+        }
+
         public void SetPeerColorIndex(int colorSlot)
         {
             // 0 = local (olive), 1 = remote primary (slate-blue), 2+ = remote secondary (muted-amber).
             Color c = colorSlot == 0 ? localHullColor : (colorSlot == 1 ? remoteHullColor : secondaryRemoteHullColor);
+            if (visualRig != null)
+            {
+                visualRig.SetPeerAccentColor(c);
+                return;
+            }
             if (tintRenderers == null || tintRenderers.Length == 0) return;
             if (_colorBlock == null) _colorBlock = new MaterialPropertyBlock();
             _colorBlock.SetColor(BaseColorId, c);
@@ -206,6 +240,13 @@ namespace IronFrontier.Networking
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            if (visualRig != null && visualRig.VisualProfile != null && vehicleProfile != null)
+            {
+                if (!visualRig.VisualProfile.IsCompatibleWith(vehicleProfile, out string compatErr))
+                {
+                    Debug.LogError($"[TrackedNetworkVehicleAuthority] Incompatible visual/simulation profile on {name}: {compatErr}");
+                }
+            }
             CacheWheelBasePos();
             _selfColliders = GetComponentsInChildren<Collider>(true);
             _sessionController = FindAnyObjectByType<TrackedNetworkSessionController>();
@@ -504,31 +545,41 @@ namespace IronFrontier.Networking
         {
             transform.SetPositionAndRotation(s.Position, Quaternion.Euler(0f, s.YawDegrees, 0f));
 
-            if (visualHull != null) visualHull.localRotation = Quaternion.Euler(s.PitchDegrees, 0f, s.RollDegrees);
-            if (turretPivot != null) turretPivot.localRotation = Quaternion.Euler(0f, s.Turret.TurretYawLocalDeg, 0f);
-            if (barrelPivot != null) barrelPivot.localRotation = Quaternion.Euler(-s.Turret.BarrelPitchLocalDeg, 0f, 0f);
-
-            if (wheelVisuals != null && _wheelBaseLocalPos != null)
+            if (visualRig != null)
             {
-                float radius = Mathf.Max(0.1f, vehicleProfile.wheelRadiusM);
-                float sag = vehicleProfile.staticSagTargetM;
-                for (int i = 0; i < wheelVisuals.Length && i < TrackedVehicleProfile.TotalWheelCount; i++)
+                visualRig.ApplyState(in s, dt, immediate: dt <= 0f || s.Vehicle.RecoveredThisTick);
+            }
+            else
+            {
+                if (visualHull != null) visualHull.localRotation = Quaternion.Euler(s.PitchDegrees, 0f, s.RollDegrees);
+                if (turretPivot != null) turretPivot.localRotation = Quaternion.Euler(0f, s.Turret.TurretYawLocalDeg, 0f);
+                if (barrelPivot != null) barrelPivot.localRotation = Quaternion.Euler(-s.Turret.BarrelPitchLocalDeg, 0f, 0f);
+
+                if (wheelVisuals != null && _wheelBaseLocalPos != null)
                 {
-                    Transform w = wheelVisuals[i];
-                    if (w == null) continue;
-                    float comp = s.Vehicle.Wheels.GetCompression(i);
-                    Vector3 p = _wheelBaseLocalPos[i];
-                    p.y += comp - sag;
-                    w.localPosition = p;
-                    float trackSpd = i < TrackedVehicleProfile.WheelsPerSideConstant ? s.Vehicle.LeftTrackSpeedMps : s.Vehicle.RightTrackSpeedMps;
-                    _wheelSpinRadians[i] += (trackSpd / radius) * dt;
-                    w.localRotation = Quaternion.Euler(_wheelSpinRadians[i] * Mathf.Rad2Deg, 0f, 0f);
+                    float radius = Mathf.Max(0.1f, vehicleProfile.wheelRadiusM);
+                    float sag = vehicleProfile.staticSagTargetM;
+                    for (int i = 0; i < wheelVisuals.Length && i < TrackedVehicleProfile.TotalWheelCount; i++)
+                    {
+                        Transform w = wheelVisuals[i];
+                        if (w == null) continue;
+                        float comp = s.Vehicle.Wheels.GetCompression(i);
+                        Vector3 p = _wheelBaseLocalPos[i];
+                        p.y += comp - sag;
+                        w.localPosition = p;
+                        float trackSpd = i < TrackedVehicleProfile.WheelsPerSideConstant ? s.Vehicle.LeftTrackSpeedMps : s.Vehicle.RightTrackSpeedMps;
+                        _wheelSpinRadians[i] += (trackSpd / radius) * dt;
+                        w.localRotation = Quaternion.Euler(_wheelSpinRadians[i] * Mathf.Rad2Deg, 0f, 0f);
+                    }
                 }
             }
 
             if (cameraTarget != null)
             {
-                cameraTarget.SetPositionAndRotation(s.Position + Vector3.up * 1.15f, Quaternion.Euler(0f, s.YawDegrees, 0f));
+                float camHeight = visualRig != null && visualRig.VisualProfile != null
+                    ? visualRig.VisualProfile.cameraTargetHeightM
+                    : 1.15f;
+                cameraTarget.SetPositionAndRotation(s.Position + Vector3.up * camHeight, Quaternion.Euler(0f, s.YawDegrees, 0f));
             }
 
             if (IsOwner)

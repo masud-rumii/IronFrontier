@@ -238,18 +238,33 @@ namespace IronFrontier.Networking
             spawnYawDegrees = yawDegrees;
         }
 
+        private VehicleSimulationConfig GetConfiguredFootprintConfig()
+        {
+            if (networkManager != null && networkManager.NetworkConfig != null && networkManager.NetworkConfig.PlayerPrefab != null)
+            {
+                var prefabAuth = networkManager.NetworkConfig.PlayerPrefab.GetComponent<TrackedNetworkVehicleAuthority>();
+                if (prefabAuth != null && prefabAuth.VehicleProfile != null)
+                {
+                    return prefabAuth.VehicleProfile.ToFootprintConfig();
+                }
+            }
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                if (_vehicles[i] != null && _vehicles[i].VehicleProfile != null)
+                {
+                    return _vehicles[i].VehicleProfile.ToFootprintConfig();
+                }
+            }
+            return new TrackedVehicleProfile().ToFootprintConfig();
+        }
+
         public bool TrySelectSafeSpawnPosition(out Vector3 chosenPos, out float chosenYaw)
         {
             chosenPos = Vector3.zero;
             chosenYaw = 0f;
             if (spawnPositions == null || spawnPositions.Length == 0) return false;
 
-            var cfg = new VehicleSimulationConfig
-            {
-                footprintHalfWidth = 1.75f,
-                footprintHalfLength = 2.55f,
-                collisionSkin = 0.08f
-            };
+            VehicleSimulationConfig cfg = GetConfiguredFootprintConfig();
 
             for (int offset = 0; offset < spawnPositions.Length; offset++)
             {
@@ -529,7 +544,7 @@ namespace IronFrontier.Networking
 
         private void MeasurePairwiseOverlapsAndAim()
         {
-            var cfg = new VehicleSimulationConfig { footprintHalfWidth = 1.75f, footprintHalfLength = 2.55f, collisionSkin = 0.08f };
+            VehicleSimulationConfig fallbackCfg = GetConfiguredFootprintConfig();
             double presFrameSum = 0.0;
             for (int i = 0; i < _vehicles.Count; i++)
             {
@@ -569,8 +584,10 @@ namespace IronFrontier.Networking
                     {
                         if (authD > _maxAuthOverlap) _maxAuthOverlap = authD;
                     }
-                    var fpA = VehicleFootprint.FromPose(a.NetworkObjectId, a.transform.position, a.transform.eulerAngles.y, cfg);
-                    var fpB = VehicleFootprint.FromPose(b.NetworkObjectId, b.transform.position, b.transform.eulerAngles.y, cfg);
+                    VehicleSimulationConfig cfgA = a.VehicleProfile != null ? a.VehicleProfile.ToFootprintConfig() : fallbackCfg;
+                    VehicleSimulationConfig cfgB = b.VehicleProfile != null ? b.VehicleProfile.ToFootprintConfig() : fallbackCfg;
+                    var fpA = VehicleFootprint.FromPose(a.NetworkObjectId, a.transform.position, a.transform.eulerAngles.y, cfgA);
+                    var fpB = VehicleFootprint.FromPose(b.NetworkObjectId, b.transform.position, b.transform.eulerAngles.y, cfgB);
                     if (VehicleFootprintCollision.TryComputeOverlap(fpA, fpB, 0f, out float visD, out _))
                     {
                         if (visD > _maxVisOverlap) _maxVisOverlap = visD;

@@ -1,0 +1,1 @@
+[before] rootY=0.5570 groundY=0.0000 trackL_LOD0_minY=0.5570 trackR_LOD0_minY=0.5570 gapL=0.5570 gapR=0.5570 wheel0_5_minY=0.6085 visualHullLocalY=0.0000 grounded=12/12

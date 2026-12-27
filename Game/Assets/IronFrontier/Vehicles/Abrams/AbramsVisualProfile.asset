@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 283cae26e15fe45068ed87bef5241d9b, type: 3}
+  m_Name: AbramsVisualProfile
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedVehicleVisualProfile
+  vehicleId: IF-ASSET-001-Abrams
+  expectedFootprintHalfWidthM: 2
+  expectedFootprintHalfLengthM: 4
+  expectedTrackSpacingM: 3.13
+  expectedTrackLengthM: 4.53
+  expectedWheelsPerSide: 6
+  roadWheelRadiusM: 0.427
+  idlerRadiusM: 0.3631
+  sprocketRadiusM: 0.4439
+  returnRollerRadiusM: 0.0978
+  wheelLocalSpinSign: 1
+  staticSagTargetM: 0.12
+  maxSuspensionOffsetM: 0.25
+  modelGroundBaseLocalY: 0
+  hullEquilibriumHeightM: 0.557
+  trackTileLengthM: 0.6739
+  trackUvScrollSign: 1
+  cameraTargetHeightM: 1.05
+  thirdPersonPivotHeightM: 1.79
+  thirdPersonDefaultDistanceM: 12.5
+  gunnerLocalHeightM: 1.18
+  gunnerLocalForwardM: 1.65
+  lod0ScreenHeight: 0.3
+  lod1ScreenHeight: 0.12
+  lod2ScreenHeight: 0.018
+  lodCullHeight: 0.002
+  peerTintStrategy: 0
+  defaultAccentColor: {r: 0.32, g: 0.44, b: 0.26, a: 1}
+  remoteAccentColor: {r: 0.24, g: 0.4, b: 0.66, a: 1}
+  secondaryRemoteAccentColor: {r: 0.76, g: 0.5, b: 0.18, a: 1}
+  maxLod0Triangles: 20000
+  maxLod1Triangles: 10000
+  maxLod2Triangles: 5000
+  maxMaterialSlots: 4
+  maxTextureResolution: 2048

@@ -328,7 +328,15 @@ namespace IronFrontier.UI
                 string obsStr = obstructed ? $"OBS {obsDist:F1}m" : "CLEAR";
 
                 _sb.Clear();
-                _sb.AppendLine("IronFrontier v0.12");
+                _sb.Append("IronFrontier v").Append(Application.version);
+                if (offlineVehicle != null)
+                {
+                    _sb.Append(" | Handling: ").Append(offlineVehicle.ActiveHandlingPresetLabel);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    _sb.Append(" [H]");
+#endif
+                }
+                _sb.Append('\n');
                 _sb.Append("View: ").Append(viewStr).Append(freeStr).Append('\n');
                 _sb.Append("Aim: ").Append(eval.Label);
                 if (eval.Status == TrackedReticleVisualStatus.Warning)
@@ -347,7 +355,11 @@ namespace IronFrontier.UI
                 _sb.Append("Turret: ").Append(s.Turret.TurretYawLocalDeg.ToString("F1")).Append(" deg | Elev: ").Append(s.Turret.BarrelPitchLocalDeg.ToString("F1")).Append(" deg | ").Append(obsStr).Append('\n');
                 _sb.Append("Speed: ").Append(s.Vehicle.SpeedKmh.ToString("F1")).Append(" km/h | Mode: ").Append(s.Vehicle.DriveMode).Append(" | Grounded: ").Append(s.Vehicle.GroundedWheelCount).Append("/12\n");
                 _sb.Append("Surface: ").Append(s.Vehicle.DominantSurface).Append(" | Grade: ").Append(s.Vehicle.GroundInclinationDegrees.ToString("F1")).Append(" deg\n");
-                _sb.Append("WASD Drive | Space Brake | Mouse Aim | RMB Look | Shift View | Esc Pause");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _sb.Append("WASD | Space Brake | Mouse Aim | RMB Look | Shift View | H Preset | Esc");
+#else
+                _sb.Append("WASD | Space Brake | Mouse Aim | RMB Look | Shift View | Esc");
+#endif
                 statusText.text = _sb.ToString();
             }
 

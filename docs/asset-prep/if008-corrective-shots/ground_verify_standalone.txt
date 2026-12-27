@@ -1,0 +1,8 @@
+[stationary_concrete] rootY=0.5570 groundY=0.0000 minL=0.0000 minR=0.0000 gapL=0.0000 gapR=0.0000 pitch=0.00 roll=0.00 surf=ConcreteRoad grounded=12/12 modelOffY=-0.5570
+[forward_concrete] rootY=0.5583 groundY=0.0000 minL=-0.0100 minR=-0.0100 gapL=-0.0100 gapR=-0.0100 pitch=-0.18 roll=0.00 surf=ConcreteRoad grounded=12/12 modelOffY=-0.5570
+[reverse_concrete] rootY=0.5583 groundY=0.0000 minL=-0.0138 minR=-0.0138 gapL=-0.0138 gapR=-0.0138 pitch=0.24 roll=0.00 surf=ConcreteRoad grounded=12/12 modelOffY=-0.5570
+[neutral_turn_concrete] rootY=0.5583 groundY=0.0000 minL=0.0013 minR=0.0013 gapL=0.0013 gapR=0.0013 pitch=0.00 roll=0.00 surf=ConcreteRoad grounded=12/12 modelOffY=-0.5570
+[uneven_bumps] rootY=0.6358 groundY=0.0000 minL=-0.0613 minR=-0.0613 gapL=-0.0613 gapR=-0.0613 pitch=-2.29 roll=0.00 surf=ConcreteRoad grounded=10/12 modelOffY=-0.5570
+[grass_surface] rootY=0.5583 groundY=0.0000 minL=-0.0112 minR=-0.0112 gapL=-0.0112 gapR=-0.0112 pitch=-0.20 roll=0.00 surf=GrassSoft grounded=12/12 modelOffY=-0.5570
+[ramp_uphill] rootY=3.4902 groundY=2.9335 minL=2.3186 minR=2.3186 gapL=-0.6148 gapR=-0.6148 pitch=-10.19 roll=0.00 surf=ConcreteRoad grounded=12/12 modelOffY=-0.5570
+[side_slope] rootY=3.4488 groundY=2.9335 minL=2.9746 minR=2.4203 gapL=0.0411 gapR=-0.5132 pitch=2.26 roll=-9.99 surf=ConcreteRoad grounded=10/12 modelOffY=-0.5570

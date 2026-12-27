@@ -1569,8 +1569,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.05
-    m_NormalBias: 0.4
+    m_Bias: 0.08
+    m_NormalBias: 0.45
     m_NearPlane: 0.2
     m_CullingMatrixOverride:
       e00: 1
@@ -2379,7 +2379,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &605801521
 Transform:
   m_ObjectHideFlags: 0
@@ -3375,6 +3375,159 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 764118765}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &766249349
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1015061691}
+    m_Modifications:
+    - target: {fileID: 6182853681429829095, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_Name
+      value: AbramsVisual
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+--- !u!4 &766249350 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9074427161308579348, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249351 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6843086162336873144, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249352 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3608042214742285353, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249353 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3895486110962771100, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249354 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2747425703141953028, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249355 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8674496423661080107, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249356 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8593338870409671460, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249357 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3364411561636553263, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249358 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4161344281806206608, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249359 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 212957873519126877, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249360 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1563874098573990364, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249361 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1483879730167573176, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249362 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2681308418537020532, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249363 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 11467833777551750, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &766249364 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 691731736370783640, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25f94e16e5e244d768a9c1a876c7d03c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedVehicleVisualRig
+--- !u!4 &766249365 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6010249093940040277, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249366 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4855299313679050204, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &766249367 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8265877482355529147, guid: 594ac13af620f4f3aab36ea1166f5157, type: 3}
+  m_PrefabInstance: {fileID: 766249349}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &771237594
 GameObject:
   m_ObjectHideFlags: 0
@@ -4084,6 +4237,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 605801521}
+  - {fileID: 766249350}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1015061692
@@ -4101,24 +4255,25 @@ MonoBehaviour:
   inputReader: {fileID: 1920023016}
   aimCamera: {fileID: 1196334010}
   terrain: {fileID: 1768720965}
-  visualHull: {fileID: 605801521}
-  turretPivot: {fileID: 1725242705}
-  barrelPivot: {fileID: 107269493}
-  muzzlePoint: {fileID: 1446613595}
+  visualRig: {fileID: 766249364}
+  visualHull: {fileID: 766249351}
+  turretPivot: {fileID: 766249367}
+  barrelPivot: {fileID: 766249366}
+  muzzlePoint: {fileID: 766249365}
   cameraTarget: {fileID: 1734472010}
   wheelVisuals:
-  - {fileID: 1263825416}
-  - {fileID: 1418469007}
-  - {fileID: 1180712084}
-  - {fileID: 279267286}
-  - {fileID: 590445550}
-  - {fileID: 942796354}
-  - {fileID: 1591603211}
-  - {fileID: 910873101}
-  - {fileID: 1349101192}
-  - {fileID: 32686433}
-  - {fileID: 1646655896}
-  - {fileID: 1848139708}
+  - {fileID: 766249363}
+  - {fileID: 766249362}
+  - {fileID: 766249361}
+  - {fileID: 766249360}
+  - {fileID: 766249359}
+  - {fileID: 766249358}
+  - {fileID: 766249357}
+  - {fileID: 766249356}
+  - {fileID: 766249355}
+  - {fileID: 766249354}
+  - {fileID: 766249353}
+  - {fileID: 766249352}
   groundMask:
     serializedVersion: 2
     m_Bits: 768
@@ -4147,21 +4302,21 @@ MonoBehaviour:
     throttleResponseRate: 3
     aeroDragAreaM2: 7
     airDensityKgPerM3: 1.225
-    trackSpacingM: 2.8
-    trackLengthM: 4.6
+    trackSpacingM: 3.13
+    trackLengthM: 4.53
     neutralTurnForceFactor: 0.56
-    highSpeedSteerScale: 0.58
-    movingSteerBrakeFactor: 0.36
-    movingSteerOuterBoostFactor: 0.35
-    maxTurnRateDegPerSec: 52
+    highSpeedSteerScale: 0.68
+    movingSteerBrakeFactor: 0.44
+    movingSteerOuterBoostFactor: 0.5
+    maxTurnRateDegPerSec: 56
     turnScrubScale: 0.3
-    movingYawScrubFactor: 0.25
-    movingSteerYawDamping: 1.45
+    movingYawScrubFactor: 0.18
+    movingSteerYawDamping: 0.9
     neutralTurnYawDamping: 0.85
     idleYawDamping: 2.8
     wheelsPerSide: 6
     suspensionTravelM: 0.25
-    wheelRadiusM: 0.35
+    wheelRadiusM: 0.427
     staticSagTargetM: 0.12
     springStiffnessNPerM: 310000
     dampingNsPerM: 48000
@@ -4170,8 +4325,8 @@ MonoBehaviour:
     pitchAngularDamping: 0.25
     rollAngularDamping: 0.25
     maxHullTiltDegrees: 36
-    footprintHalfWidthM: 1.75
-    footprintHalfLengthM: 2.55
+    footprintHalfWidthM: 2
+    footprintHalfLengthM: 4
     collisionSkinM: 0.08
     collisionHeightM: 1.2
     collisionBoxHalfHeightM: 0.6
@@ -4192,7 +4347,7 @@ MonoBehaviour:
     maxBarrelElevationDeg: 20
     enableRearDeckClearance: 1
     rearDeckStartYawDeg: 145
-    rearDeckMinElevationDeg: -2
+    rearDeckMinElevationDeg: 1
     alignmentToleranceDeg: 0.5
     maxWorldAimPitchDeg: 85
     minWorldAimPitchDeg: -85
@@ -4801,18 +4956,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.TrackedAimCameraController
   cameraTarget: {fileID: 1734472010}
-  turretPivot: {fileID: 1725242705}
+  turretPivot: {fileID: 766249367}
   inputReader: {fileID: 1920023016}
   ignoredCollisionRoot: {fileID: 1015061691}
   terrainForClearance: {fileID: 1768720965}
   thirdPersonFov: 60
   gunnerFov: 40
-  defaultDistance: 9
-  minDistance: 4
-  maxDistance: 18
-  thirdPersonPivotHeight: 1.65
-  gunnerLocalHeight: 0.72
-  gunnerLocalForward: 0.65
+  defaultDistance: 12.5
+  minDistance: 6
+  maxDistance: 22
+  thirdPersonPivotHeight: 1.79
+  gunnerLocalHeight: 1.18
+  gunnerLocalForward: 1.65
   followSmoothTime: 0.02
   modeBlendSpeed: 9
   freeLookReturnSpeed: 12

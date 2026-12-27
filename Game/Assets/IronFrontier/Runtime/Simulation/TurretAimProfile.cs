@@ -67,6 +67,20 @@ namespace IronFrontier.Simulation
             return (TurretAimProfile)MemberwiseClone();
         }
 
+        /// <summary>
+        /// Candidate IF-008 rear-deck clearance profile for IF-ASSET-001 (Abrams).
+        /// Preserves v0.12 default prototype TurretAimProfile (rearDeckMinElevationDeg = -2 deg) untouched.
+        /// Isolated Unity vertex sweep across yaw [145..215 deg] measured -0.0650 m clip at -2 deg,
+        /// +0.0093 m tight clearance at 0 deg, and +0.0186 m positive margin across the full sector at +1.0 deg.
+        /// </summary>
+        public static TurretAimProfile CreateAbramsProfile()
+        {
+            return new TurretAimProfile
+            {
+                rearDeckMinElevationDeg = 1.0f
+            };
+        }
+
         private static bool CheckRange(float value, string name, float min, float max, out string error)
         {
             if (float.IsNaN(value) || float.IsInfinity(value) || value < min || value > max)

@@ -242,8 +242,10 @@ namespace IronFrontier.Input
 
         private void Unsubscribe()
         {
+            InputSystem.onAfterUpdate -= OnAfterInputUpdate;
             if (!_isSubscribed || _moveAction == null)
             {
+                _isSubscribed = false;
                 return;
             }
 
@@ -251,7 +253,6 @@ namespace IronFrontier.Input
             _moveAction.canceled -= OnMoveCanceled;
             _pauseAction.started -= OnPauseStarted;
             _pauseAction.canceled -= OnPauseCanceled;
-            InputSystem.onAfterUpdate -= OnAfterInputUpdate;
             _isSubscribed = false;
         }
 
@@ -312,6 +313,11 @@ namespace IronFrontier.Input
 
         private void OnAfterInputUpdate()
         {
+            if (this == null)
+            {
+                InputSystem.onAfterUpdate -= OnAfterInputUpdate;
+                return;
+            }
             if (!IsInputActive || _lookAction == null || _zoomAction == null)
             {
                 return;

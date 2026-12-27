@@ -183,6 +183,24 @@ namespace IronFrontier.Presentation
             _externalControlActive = active;
         }
 
+        public void ApplyFramingOffsets(
+            float pivotHeight,
+            float defaultDist,
+            float minDist,
+            float maxDist,
+            float gunnerHeight,
+            float gunnerForward)
+        {
+            thirdPersonPivotHeight = pivotHeight;
+            minDistance = Mathf.Max(2f, minDist);
+            maxDistance = Mathf.Max(minDistance + 1f, maxDist);
+            defaultDistance = Mathf.Clamp(defaultDist, minDistance, maxDistance);
+            _distance = defaultDistance;
+            _effectiveDistance = defaultDistance;
+            gunnerLocalHeight = gunnerHeight;
+            gunnerLocalForward = gunnerForward;
+        }
+
         public void ToggleViewMode()
         {
             _viewMode = _viewMode == TrackedAimViewMode.ThirdPerson

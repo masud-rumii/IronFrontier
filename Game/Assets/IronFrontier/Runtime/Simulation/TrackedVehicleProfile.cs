@@ -3,6 +3,13 @@ using UnityEngine;
 
 namespace IronFrontier.Simulation
 {
+    public enum AbramsHandlingPreset
+    {
+        BaselineA = 0,
+        BalancedB = 1,
+        AgileC = 2
+    }
+
     /// <summary>
     /// Configurable SI-unit physical profile for the fictional medium-weight development tank (IF-006).
     /// Every field participates directly in TrackedVehicleSimulator force/motion equations.
@@ -246,6 +253,54 @@ namespace IronFrontier.Simulation
             var copy = (TrackedVehicleProfile)MemberwiseClone();
             copy.surfaceTraction = surfaceTraction != null ? surfaceTraction.Clone() : new SurfaceTractionTable();
             return copy;
+        }
+
+        /// <summary>
+        /// Candidate IF-008 Option A (1:1 true proportions) geometry profile for IF-ASSET-001 (Abrams).
+        /// Preserves v0.12 default prototype TrackedVehicleProfile and legacy VehicleSimulationConfig untouched.
+        /// Note: collisionHeightM is the vertical CENTER of the obstacle overlap/sweep box (NOT total height),
+        /// with half-height collisionBoxHalfHeightM. Keeping 1.20 / 0.60 covers [0.60 m .. 1.80 m] above ground,
+        /// matching the 1.766 m Abrams hull top while still catching 1.4 m brake markers and low barriers.
+        /// Mass, engine power, braking, traction, steering, and suspension rates stay unchanged for this stage.
+        /// </summary>
+        public static TrackedVehicleProfile CreateAbramsProfile() => CreateAbramsProfile(AbramsHandlingPreset.AgileC);
+
+        public static TrackedVehicleProfile CreateAbramsProfile(AbramsHandlingPreset preset)
+        {
+            var profile = new TrackedVehicleProfile
+            {
+                footprintHalfWidthM = 2.00f,
+                footprintHalfLengthM = 4.00f,
+                trackSpacingM = 3.13f,
+                trackLengthM = 4.53f,
+                wheelRadiusM = 0.427f,
+                collisionHeightM = 1.20f,
+                collisionBoxHalfHeightM = 0.60f,
+                wheelsPerSide = WheelsPerSideConstant
+            };
+
+            if (preset == AbramsHandlingPreset.BalancedB)
+            {
+                // Recommended IF-008 tactical handling: faster medium/high-speed turning while preserving
+                // 45t mass, accel, braking, coasting, 52 deg/s neutral pivot, and monotonic radius widening.
+                profile.highSpeedSteerScale = 0.62f;
+                profile.movingSteerBrakeFactor = 0.40f;
+                profile.movingSteerOuterBoostFactor = 0.42f;
+                profile.movingYawScrubFactor = 0.22f;
+                profile.movingSteerYawDamping = 1.10f;
+            }
+            else if (preset == AbramsHandlingPreset.AgileC)
+            {
+                // Optional agile comparison preset for owner playtesting (A/B/C toggle via H key).
+                profile.highSpeedSteerScale = 0.68f;
+                profile.movingSteerBrakeFactor = 0.44f;
+                profile.movingSteerOuterBoostFactor = 0.50f;
+                profile.movingYawScrubFactor = 0.18f;
+                profile.movingSteerYawDamping = 0.90f;
+                profile.maxTurnRateDegPerSec = 56f;
+            }
+
+            return profile;
         }
 
         private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);

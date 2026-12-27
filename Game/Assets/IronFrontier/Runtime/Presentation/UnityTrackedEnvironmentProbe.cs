@@ -10,10 +10,11 @@ namespace IronFrontier.Presentation
     /// outside the hot loop for zero steady-state allocations during driving.
     /// Preserves short-first vertical raycasts (OverheadArch safe) and TerrainCollider box-skip.
     /// </summary>
-    public sealed class UnityTrackedEnvironmentProbe : ITrackedEnvironmentProbe
+    public sealed class UnityTrackedEnvironmentProbe : ITrackedEnvironmentProbe, IStaticContactProbe
     {
         private readonly RaycastHit[] _hitBuffer = new RaycastHit[16];
-        private readonly Collider[] _overlapBuffer = new Collider[8];
+        private readonly Collider[] _overlapBuffer = new Collider[16];
+        private readonly Collider[] _candidateBuffer = new Collider[24];
         private readonly Dictionary<EntityId, SurfaceType> _colliderSurfaceCache = new Dictionary<EntityId, SurfaceType>(32);
 
         private LayerMask _groundMask;
@@ -232,6 +233,166 @@ namespace IronFrontier.Presentation
             }
 
             return false;
+        }
+
+        public bool TryEvaluateStaticContact(
+            Vector3 position,
+            float yawDegrees,
+            Vector3 halfExtents,
+            float collisionHeight,
+            out float maxPenetration,
+            out Vector3 separationNormal)
+        {
+            maxPenetration = 0f;
+            separationNormal = Vector3.zero;
+            if (_obstacleMask == 0) return false;
+
+            Vector3 queryExt = halfExtents + new Vector3(0.02f, 0f, 0.02f);
+            Vector3 center = position + Vector3.up * collisionHeight;
+            Quaternion rot = Quaternion.Euler(0f, yawDegrees, 0f);
+            int count = Physics.OverlapBoxNonAlloc(center, queryExt, _overlapBuffer, rot, _obstacleMask, QueryTriggerInteraction.Ignore);
+            VehicleFootprint tankFp = BuildTankFootprint(position, yawDegrees, halfExtents, collisionHeight);
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = _overlapBuffer[i];
+                if (!IsBlockingStaticCollider(col)) continue;
+                if (TryComputeStaticColliderOverlap(tankFp, col, out float depth, out Vector3 sepDir) &&
+                    depth > maxPenetration)
+                {
+                    maxPenetration = depth;
+                    separationNormal = sepDir;
+                }
+            }
+
+            return maxPenetration > 0f;
+        }
+
+        public bool IsStaticPoseTransitionAllowed(
+            Vector3 startPos,
+            float startYaw,
+            Vector3 candidatePos,
+            float candidateYaw,
+            Vector3 halfExtents,
+            float collisionHeight,
+            bool allowParallelSlide,
+            out Vector3 blockingNormal)
+        {
+            blockingNormal = Vector3.zero;
+            if (_obstacleMask == 0) return true;
+
+            Vector3 queryExt = halfExtents + new Vector3(0.02f, 0f, 0.02f);
+            int total = 0;
+            int c1 = Physics.OverlapBoxNonAlloc(startPos + Vector3.up * collisionHeight, queryExt, _overlapBuffer, Quaternion.Euler(0f, startYaw, 0f), _obstacleMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < c1 && total < _candidateBuffer.Length; i++)
+            {
+                Collider col = _overlapBuffer[i];
+                if (!IsBlockingStaticCollider(col)) continue;
+                _candidateBuffer[total++] = col;
+            }
+            int c2 = Physics.OverlapBoxNonAlloc(candidatePos + Vector3.up * collisionHeight, queryExt, _overlapBuffer, Quaternion.Euler(0f, candidateYaw, 0f), _obstacleMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < c2 && total < _candidateBuffer.Length; i++)
+            {
+                Collider col = _overlapBuffer[i];
+                if (!IsBlockingStaticCollider(col)) continue;
+                bool dup = false;
+                for (int k = 0; k < total; k++) { if (_candidateBuffer[k] == col) { dup = true; break; } }
+                if (!dup) _candidateBuffer[total++] = col;
+            }
+
+            if (total == 0) return true;
+
+            VehicleFootprint startFp = BuildTankFootprint(startPos, startYaw, halfExtents, collisionHeight);
+            VehicleFootprint candFp = BuildTankFootprint(candidatePos, candidateYaw, halfExtents, collisionHeight);
+            bool blocked = false;
+            float worstPenalty = 0f;
+
+            for (int i = 0; i < total; i++)
+            {
+                Collider col = _candidateBuffer[i];
+                bool hasCand = TryComputeStaticColliderOverlap(candFp, col, out float candDepth, out Vector3 candNormal);
+                if (!hasCand || candDepth <= 0f) continue;
+
+                bool hasStart = TryComputeStaticColliderOverlap(startFp, col, out float startDepth, out _);
+                if (!hasStart || startDepth <= 0f)
+                {
+                    blocked = true;
+                    if (candDepth > worstPenalty) { worstPenalty = candDepth; blockingNormal = candNormal; }
+                    continue;
+                }
+
+                if (candDepth < startDepth - VehicleCollisionSolver.SeparationProgressEpsilon) continue;
+                if (allowParallelSlide && candDepth <= startDepth + VehicleCollisionSolver.NonWorseningEpsilon) continue;
+
+                blocked = true;
+                if (candDepth > worstPenalty) { worstPenalty = candDepth; blockingNormal = candNormal; }
+            }
+
+            return !blocked;
+        }
+
+        private bool IsBlockingStaticCollider(Collider col)
+        {
+            if (col == null || IsSelfCollider(col) || col is TerrainCollider) return false;
+            if (_colliderSurfaceCache.ContainsKey(col.GetEntityId())) return false;
+            return true;
+        }
+
+        private static VehicleFootprint BuildTankFootprint(Vector3 pos, float yawDeg, Vector3 halfExtents, float collisionHeight)
+        {
+            var cfg = new VehicleSimulationConfig
+            {
+                footprintHalfWidth = halfExtents.x,
+                footprintHalfLength = halfExtents.z,
+                collisionHeight = collisionHeight,
+                collisionBoxHalfHeight = halfExtents.y,
+                collisionSkin = 0f
+            };
+            return VehicleFootprint.FromPose(0UL, pos, yawDeg, cfg);
+        }
+
+        private static bool TryComputeStaticColliderOverlap(
+            VehicleFootprint tankFp,
+            Collider col,
+            out float depth,
+            out Vector3 sepNormal)
+        {
+            depth = 0f;
+            sepNormal = Vector3.zero;
+            VehicleFootprint obsFp;
+            if (col is BoxCollider bc)
+            {
+                Transform t = bc.transform;
+                if (Mathf.Abs(t.up.y) > 0.999f)
+                {
+                    Vector3 wc = t.TransformPoint(bc.center);
+                    Vector3 ls = t.lossyScale;
+                    float obsHalfY = Mathf.Abs(bc.size.y * ls.y) * 0.5f;
+                    var obsCfg = new VehicleSimulationConfig
+                    {
+                        footprintHalfWidth = Mathf.Abs(bc.size.x * ls.x) * 0.5f,
+                        footprintHalfLength = Mathf.Abs(bc.size.z * ls.z) * 0.5f,
+                        collisionHeight = 0f,
+                        collisionBoxHalfHeight = obsHalfY,
+                        collisionSkin = 0f
+                    };
+                    obsFp = VehicleFootprint.FromPose(1UL, wc, t.eulerAngles.y, obsCfg);
+                }
+                else
+                {
+                    Bounds wb = col.bounds;
+                    var obsCfg = new VehicleSimulationConfig { footprintHalfWidth = wb.extents.x, footprintHalfLength = wb.extents.z, collisionHeight = 0f, collisionBoxHalfHeight = wb.extents.y, collisionSkin = 0f };
+                    obsFp = VehicleFootprint.FromPose(1UL, wb.center, 0f, obsCfg);
+                }
+            }
+            else
+            {
+                Bounds wb = col.bounds;
+                var obsCfg = new VehicleSimulationConfig { footprintHalfWidth = wb.extents.x, footprintHalfLength = wb.extents.z, collisionHeight = 0f, collisionBoxHalfHeight = wb.extents.y, collisionSkin = 0f };
+                obsFp = VehicleFootprint.FromPose(1UL, wb.center, 0f, obsCfg);
+            }
+
+            return VehicleFootprintCollision.TryComputeOverlap(tankFp, obsFp, 0f, out depth, out sepNormal);
         }
 
         public bool SweepBox(

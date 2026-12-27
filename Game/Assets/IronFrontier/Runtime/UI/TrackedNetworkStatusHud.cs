@@ -116,7 +116,7 @@ namespace IronFrontier.UI
         {
             if (statusText == null || session == null) return;
             _sb.Clear();
-            _sb.AppendLine("IronFrontier v0.12 | TrackedNetworkTest (127.0.0.1:7777)");
+            _sb.Append("IronFrontier v").Append(Application.version).AppendLine(" | TrackedNetworkTest (127.0.0.1:7777)");
             _sb.Append("Role: ").Append(session.Role)
                .Append(" | Players: ").Append(session.ConnectedPlayerCount).Append('/').Append(session.MaxPlayers)
                .Append(" | Vehicles: ").Append(session.SpawnedVehicleCount).Append('\n');

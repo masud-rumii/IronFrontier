@@ -86,4 +86,40 @@ Baseline decisions:
 - **Approving owner:** Product owner (`5/5` initial + **`20/20` final PASS**, 2026-12-26) & independent architect (IF-007 review approval & closeout, 2026-12-26, macOS ARM64 offline & 3-player localhost scope; Windows deferred/`BLOCKED`).
 - **Related milestone:** IF-007
 
+### ADR-014 — Swept-segment abstract projectiles & simplified target proxies (`Phase 3`)
+- **Date:** 2026-12-28
+- **Status:** accepted in principle (Phase 3 Blueprint approval; `IF-010` authorized)
+- **Context:** Phase 3 needs fun, responsive tank combat without PhysX rigidbody projectile tunneling or heavy armor/module simulation complexity.
+- **Decision:** Use fixed `60 Hz` segment-swept (`prev → next`) abstract projectiles (`ProjectileSimulator`, `ICombatWorldProbe`) with light configurable gravity, testing against terrain, obstacles, training target boxes, and (from `IF-011`) simplified hull/turret proxy boxes. Defer armor zones, ricochet angles, and module damage.
+- **Consequences:** Zero tunneling, deterministic EditMode unit testing, zero PhysX projectile instability, and low CPU overhead (`≤ 0.05 ms`/veh/tick target).
+- **Approving owner:** Independent architect & product owner (Phase 3 Blueprint approval, 2026-12-28)
+- **Related milestone:** IF-010–IF-015
+
+### ADR-015 — Freeze Phase 2 `21 B` / `61 B` DTOs; compose separate combat networking (`Phase 3`)
+- **Date:** 2026-12-28
+- **Status:** accepted in principle (detailed combat serialization contract requires separate approval before `IF-011`)
+- **Context:** `TrackedTurretAndNetworkTests.cs` locks `TrackedVehicleCommandNet.AllowedFlagsMask == 0x03`, and `TrackedVehicleStateNet.PackedMeta` has only `3` free bits (`13..15`).
+- **Decision:** Leave existing `21 B` and `61 B` DTOs and `[5] TrackedNetworkTest` / `[6] TrackedAimTest` unchanged. Introduce composed combat RPCs/state DTOs + protocol version check inside a separate combat networking scene once approved for `IF-011`.
+- **Consequences:** Zero regression risk to Phase 2 tests and scenes; near-zero idle combat bandwidth.
+- **Approving owner:** Independent architect & product owner (Phase 3 Blueprint approval, 2026-12-28)
+- **Related milestone:** IF-011–IF-015
+
+### ADR-016 — Explicit combat sub-budgets within `28` voices, `500` particles & `4.0 MiB` audio RAM (`Phase 3`)
+- **Date:** 2026-12-28
+- **Status:** accepted in principle
+- **Context:** `v0.16` uses `22/28` real voices, `44/500` particles, and `1.527 MiB` audio RAM at `10v`. Combat audio/VFX must not starve ambient cues or exceed existing budgets.
+- **Decision:** Preserve global `≤ 28` voices (`≥ 6` combat burst reserve via priority stealing of farthest remote loop), `≤ 500` particles (`≤ 220` ambient / `≥ 280` combat reserve), and cumulative vehicle + combat audio clip memory `≤ 4.0 MiB`.
+- **Consequences:** Guarantees local gunfire and hit confirms remain audible and visible during `10v` skirmishes.
+- **Approving owner:** Independent architect & product owner (Phase 3 Blueprint approval, 2026-12-28)
+- **Related milestone:** IF-012–IF-015
+
+### ADR-017 — Auto-reload, `F5` training reset, and matched `64/64` projectile pool policy (`IF-010`)
+- **Date:** 2026-12-28
+- **Status:** accepted
+- **Context:** Resolve input conflict (`R` reset in existing scenes vs reload), reconcile `32`/`64` visual vs sim pool capacity, and define deterministic pool exhaustion behavior.
+- **Decision:** Single-shell main gun uses automatic reload (`cooldownSeconds = 2.4 s` default; fresh press & held `LMB` fire when `Ready`); preserve `R` reset in `TrackedAimTest`, use `F5` for training restart in `CombatTest`. Match `ProjectileSimulator` and `ProjectileVisualPool` 1:1 at `64` slots; on exhaustion reject cleanly (`PoolExhausted`) without overwriting active projectiles, consuming cooldown, or incrementing `ShotsFired`.
+- **Consequences:** Clean input UX, predictable memory, zero silent dropped projectiles, zero impact on existing test scenes.
+- **Approving owner:** Independent architect & product owner (IF-010 authorization, 2026-12-28)
+- **Related milestone:** IF-010
+
 New entry format: ID, date, status (proposed/accepted/superseded), context, options, decision, consequences, approving owner, related milestone. Do not silently overwrite prior decisions.

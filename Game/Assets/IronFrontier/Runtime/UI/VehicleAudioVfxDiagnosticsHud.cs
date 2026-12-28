@@ -23,9 +23,23 @@ namespace IronFrontier.UI
         private Rect _windowRect = new Rect(16f, 180f, 368f, 336f);
         private Texture2D _bgTex;
         private string _hudFallbackStatus = "Idle";
+        private System.Func<string> _extraDiagnosticsProvider;
 
         public bool IsOverlayVisible => showOverlay;
         public string CurrentPreviewStatus => FormatPreviewStatus(ResolveLocalAudioRig());
+
+        public void SetExtraDiagnosticsProvider(System.Func<string> provider)
+        {
+            _extraDiagnosticsProvider = provider;
+            _windowRect.height = provider != null ? 430f : 336f;
+        }
+
+        public bool IsPointerOverOverlay(Vector2 mouseScreenBottomUp)
+        {
+            if (!showOverlay || (!Application.isEditor && !Debug.isDebugBuild)) return false;
+            Vector2 guiPos = new Vector2(mouseScreenBottomUp.x, Screen.height - mouseScreenBottomUp.y);
+            return _windowRect.Contains(guiPos);
+        }
 
         public void Configure(VehicleAudioBudgetCoordinator budgetCoordinator)
         {
@@ -168,6 +182,11 @@ namespace IronFrontier.UI
             if (mixer != null)
             {
                 mixer.SetBusScales(1f, _engineVol, _mechVol, _surfVol, _impactVol);
+            }
+            if (_extraDiagnosticsProvider != null)
+            {
+                GUILayout.Space(4f);
+                GUILayout.Label(_extraDiagnosticsProvider());
             }
             GUILayout.EndArea();
         }

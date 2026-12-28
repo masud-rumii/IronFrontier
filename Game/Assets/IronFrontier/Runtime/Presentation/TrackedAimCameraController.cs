@@ -67,6 +67,11 @@ namespace IronFrontier.Presentation
         [Header("Cursor")]
         [SerializeField] private bool manageCursorState = true;
 
+        [Header("Third-Person Aim Convergence (Opt-In)")]
+        [SerializeField] private bool useAimPointConvergence;
+        [SerializeField] private float minConvergenceDistanceM = 8.0f;
+        [SerializeField] private float defaultAimPitchDeg;
+
         private readonly RaycastHit[] _hitBuffer = new RaycastHit[16];
         private Collider[] _ignoredColliders;
         private Camera _camera;
@@ -101,6 +106,76 @@ namespace IronFrontier.Presentation
         public Vector3 DesiredAimWorldPoint { get; private set; }
         public bool DesiredAimHitSomething { get; private set; }
         public LayerMask AimRayMask => aimRayMask;
+        public bool UseAimPointConvergence => useAimPointConvergence;
+        public float MinConvergenceDistanceM => minConvergenceDistanceM;
+
+        public void ConfigureAimConvergence(bool enabled, float minDistanceM = 8.0f, float defaultPitchDeg = 0f)
+        {
+            useAimPointConvergence = enabled;
+            minConvergenceDistanceM = Mathf.Max(2.0f, minDistanceM);
+            defaultAimPitchDeg = Mathf.Clamp(defaultPitchDeg, minCameraPitchDeg, maxCameraPitchDeg);
+            UpdateDesiredAimWorldPoint();
+        }
+
+        /// <summary>
+        /// Pure convergence solver mapping a camera's desired world aim point into turret/barrel
+        /// world yaw and pitch angles (positive pitch = UP). Prevents third-person parallel-ray
+        /// misses while falling back cleanly if the hit point is too close or behind the barrel.
+        /// </summary>
+        public static void ResolveConvergedAngles(
+            float parallelYawDeg,
+            float parallelPitchDeg,
+            Vector3 desiredWorldPoint,
+            bool desiredHitSomething,
+            Vector3 barrelPivotWorldPos,
+            float minConvergenceDistM,
+            out float outYawDeg,
+            out float outPitchDeg)
+        {
+            outYawDeg = Mathf.Repeat(parallelYawDeg, 360f);
+            outPitchDeg = parallelPitchDeg;
+
+            Vector3 toTarget = desiredWorldPoint - barrelPivotWorldPos;
+            float dist = toTarget.magnitude;
+            if (dist < 0.001f) return;
+
+            if (desiredHitSomething && dist < minConvergenceDistM)
+            {
+                return;
+            }
+
+            Vector3 camDir = TurretAimSimulator.DirectionFromWorldAngles(parallelYawDeg, parallelPitchDeg);
+            if (Vector3.Dot(camDir, toTarget / dist) < 0.15f)
+            {
+                return;
+            }
+
+            float horiz = Mathf.Sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z);
+            if (horiz < 0.0001f) return;
+
+            outYawDeg = Mathf.Repeat(Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg, 360f);
+            outPitchDeg = Mathf.Atan2(toTarget.y, horiz) * Mathf.Rad2Deg;
+        }
+
+        public void ResolveTurretAimAngles(Vector3 barrelPivotWorldPos, out float yawDeg, out float pitchDeg)
+        {
+            if (!useAimPointConvergence)
+            {
+                yawDeg = _desiredAimYawDeg;
+                pitchDeg = _desiredAimPitchDeg;
+                return;
+            }
+
+            ResolveConvergedAngles(
+                _desiredAimYawDeg,
+                _desiredAimPitchDeg,
+                DesiredAimWorldPoint,
+                DesiredAimHitSomething,
+                barrelPivotWorldPos,
+                minConvergenceDistanceM,
+                out yawDeg,
+                out pitchDeg);
+        }
 
         public void Configure(
             Transform target,
@@ -126,7 +201,7 @@ namespace IronFrontier.Presentation
             manageCursorState = shouldManageCursor;
             if (_camera == null) _camera = GetComponent<Camera>();
             CacheIgnoredColliders();
-            ResetView(target != null ? target.eulerAngles.y : 0f, 0f);
+            ResetView(target != null ? target.eulerAngles.y : 0f, defaultAimPitchDeg);
         }
 
         public void BindVehicle(Transform target, Transform turret, Transform ignoreRoot)
@@ -140,7 +215,7 @@ namespace IronFrontier.Presentation
             {
                 _smoothedPivot = target.position;
                 _pivotInit = true;
-                ResetView(target.eulerAngles.y, 0f);
+                ResetView(target.eulerAngles.y, defaultAimPitchDeg);
             }
         }
 
@@ -176,6 +251,7 @@ namespace IronFrontier.Presentation
                 _pivotInit = true;
             }
             ApplyCameraTransform(0f, immediate: true);
+            UpdateDesiredAimWorldPoint();
         }
 
         public void SetExternalControl(bool active)
@@ -252,6 +328,8 @@ namespace IronFrontier.Presentation
                 _cameraYawDeg = _desiredAimYawDeg;
                 _cameraPitchDeg = _desiredAimPitchDeg;
             }
+            ApplyCameraTransform(0f, immediate: true);
+            UpdateDesiredAimWorldPoint();
         }
 
         public void ApplyZoomDelta(float zoomDelta)
@@ -389,8 +467,21 @@ namespace IronFrontier.Presentation
             }
         }
 
+        public void ForceRefreshTransform()
+        {
+            ApplyCameraTransform(0f, immediate: true);
+            UpdateDesiredAimWorldPoint();
+        }
+
         private void UpdateDesiredAimWorldPoint()
         {
+            // Preserve the locked world aim point during RMB free-look so orbiting the camera
+            // never drags the converged turret target across nearby terrain/obstacles.
+            if (_isFreeLooking && DesiredAimWorldPoint != Vector3.zero)
+            {
+                return;
+            }
+
             Vector3 origin = transform.position;
             Vector3 dir = TurretAimSimulator.DirectionFromWorldAngles(_desiredAimYawDeg, _desiredAimPitchDeg);
             const float maxRange = 220f;

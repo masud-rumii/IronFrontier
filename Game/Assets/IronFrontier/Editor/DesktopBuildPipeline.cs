@@ -17,12 +17,14 @@ namespace IronFrontier.Editor
     public static class DesktopBuildPipeline
     {
         private const string MacOutputRelativePath = "Builds/macOS/IronFrontier.app";
-        private const string MacVersionedOutputRelativePath = "Builds/macOS/v0.16/IronFrontier.app";
-        private const string AppVersion = "0.16";
-        private const string MacBuildNumber = "16";
+        private const string MacVersionedOutputRelativePath = "Builds/macOS/v0.18/IronFrontier.app";
+        public const string ReleaseStartupConfigAssetPath = "Assets/IronFrontier/Resources/ReleaseStartupConfig.asset";
+        public const string DefaultGameplayScene = "CombatTest";
+        public const string AppVersion = "0.18";
+        public const string MacBuildNumber = "18";
         private const string WindowsOutputRelativePath = "Builds/Windows64/IronFrontier.exe";
-        private const int DefaultWindowWidth = 1280;
-        private const int DefaultWindowHeight = 720;
+        private const int DefaultWindowWidth = 1920;
+        private const int DefaultWindowHeight = 1080;
 
         [MenuItem("IronFrontier/Build/Build macOS (ARM64 Dev)")]
         public static void BuildMacOS()
@@ -34,6 +36,7 @@ namespace IronFrontier.Editor
             }
 
             string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
             string outputPath = GetProjectRelativeFullPath(MacOutputRelativePath);
             EnsureParentDirectory(outputPath);
 
@@ -91,7 +94,7 @@ namespace IronFrontier.Editor
             LogBuildResult("Windows x64 Mono (Development)", outputPath, report);
         }
 
-        [MenuItem("IronFrontier/Build/Build macOS v0.16 (Versioned Clean ARM64 Dev)")]
+        [MenuItem("IronFrontier/Build/Build macOS v0.18 (Versioned Clean ARM64 Dev)")]
         public static void BuildMacOSVersioned()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
@@ -101,6 +104,7 @@ namespace IronFrontier.Editor
             }
 
             string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
             string outputPath = GetProjectRelativeFullPath(MacVersionedOutputRelativePath);
             if (Directory.Exists(outputPath))
             {
@@ -129,7 +133,48 @@ namespace IronFrontier.Editor
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
-            LogBuildResult("macOS v0.16 ARM64 Mono Metal (Clean Versioned Dev)", outputPath, report);
+            LogBuildResult("macOS v0.18 ARM64 Mono Metal (Clean Versioned Dev)", outputPath, report);
+        }
+
+        public static void EnsureAndValidateReleaseStartupConfig(string[] enabledScenes = null)
+        {
+            string[] scenes = enabledScenes ?? GetEnabledBuildScenes();
+            bool defaultInBuild = scenes.Any(s =>
+                string.Equals(Path.GetFileNameWithoutExtension(s), DefaultGameplayScene, StringComparison.Ordinal));
+            if (!defaultInBuild)
+            {
+                throw new InvalidOperationException(
+                    $"ReleaseStartupConfig default gameplay scene '{DefaultGameplayScene}' is missing or disabled in EditorBuildSettings.");
+            }
+
+            string dir = Path.GetDirectoryName(ReleaseStartupConfigAssetPath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            var cfg = AssetDatabase.LoadAssetAtPath<IronFrontier.Core.ReleaseStartupConfig>(ReleaseStartupConfigAssetPath);
+            bool created = cfg == null;
+            if (created) cfg = ScriptableObject.CreateInstance<IronFrontier.Core.ReleaseStartupConfig>();
+
+            bool dirty = created ||
+                         cfg.releaseVersion != AppVersion ||
+                         cfg.defaultGameplayScene != DefaultGameplayScene ||
+                         cfg.defaultWindowWidth != DefaultWindowWidth ||
+                         cfg.defaultWindowHeight != DefaultWindowHeight ||
+                         !cfg.defaultWindowed;
+
+            if (dirty)
+            {
+                cfg.releaseVersion = AppVersion;
+                cfg.defaultGameplayScene = DefaultGameplayScene;
+                cfg.defaultWindowWidth = DefaultWindowWidth;
+                cfg.defaultWindowHeight = DefaultWindowHeight;
+                cfg.defaultWindowed = true;
+                if (created) AssetDatabase.CreateAsset(cfg, ReleaseStartupConfigAssetPath);
+                else EditorUtility.SetDirty(cfg);
+                AssetDatabase.SaveAssets();
+            }
         }
 
         private static void ConfigureCommonDesktopPlayerSettings()

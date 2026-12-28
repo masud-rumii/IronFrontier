@@ -85,7 +85,20 @@ namespace IronFrontier.UI
         public string CurrentStatusText => statusText != null ? statusText.text : string.Empty;
         public Vector2 CurrentBarrelScreenPosition => barrelReticle != null ? (Vector2)barrelReticle.position : Vector2.zero;
         public Vector2 CurrentDesiredScreenPosition => desiredReticle != null ? (Vector2)desiredReticle.position : Vector2.zero;
+        public float CurrentParallaxOffsetPx { get; private set; }
+        public float CurrentBarrelRangeM { get; private set; }
+        public bool IsParallaxNoticeable => CurrentReticleStatus == TrackedReticleVisualStatus.DirectionAligned && CurrentParallaxOffsetPx >= ParallaxLabelThresholdPx;
         public bool IsBarrelOffscreen => _lastBarrelOffscreen;
+
+        public const float ParallaxLabelThresholdPx = 8f;
+
+        /// <summary>
+        /// Computes honest camera-to-barrel screen-space parallax offset without distorting either reticle.
+        /// </summary>
+        public static float EvaluateParallaxOffsetPx(Vector2 desiredScreenPos, Vector2 barrelScreenPos)
+        {
+            return Vector2.Distance(desiredScreenPos, barrelScreenPos);
+        }
 
         /// <summary>
         /// Pure status-priority evaluation shared by runtime rendering and automated tests.
@@ -280,6 +293,9 @@ namespace IronFrontier.UI
             }
 
             _lastBarrelOffscreen = behindOrOffscreen;
+            CurrentParallaxOffsetPx = (desiredReticle != null && barrelReticle != null)
+                ? EvaluateParallaxOffsetPx(desiredReticle.position, barrelReticle.position)
+                : 0f;
             TrackedReticleStatusEvaluation eval = EvaluateReticleStatus(in snap.Turret, obstructed, behindOrOffscreen);
             CurrentReticleStatus = eval.Status;
             CurrentReticleColor = eval.Color;
@@ -320,6 +336,7 @@ namespace IronFrontier.UI
 
         private void RefreshStatusText(in TrackedVehicleAimStateSnapshot s, in TrackedReticleStatusEvaluation eval, bool obstructed, float obsDist)
         {
+            CurrentBarrelRangeM = obsDist;
             if (statusText != null)
             {
                 string viewStr = aimCamera != null ? aimCamera.ViewMode.ToString() : "ThirdPerson";
@@ -343,6 +360,10 @@ namespace IronFrontier.UI
                 {
                     _sb.Append(" | ").Append(dirStr);
                 }
+                else if (eval.Status == TrackedReticleVisualStatus.DirectionAligned && CurrentParallaxOffsetPx >= ParallaxLabelThresholdPx)
+                {
+                    _sb.Append(" | PARALLAX ").Append(obsDist.ToString("F0")).Append("m (").Append(CurrentParallaxOffsetPx.ToString("F0")).Append("px)");
+                }
                 if (eval.IsObstructed && eval.IsMechanicalLimit)
                 {
                     _sb.Append(" | ").Append(s.Turret.AtSelfClearanceLimit ? "REAR-DECK LIMIT" : "ELEVATION LIMIT");
@@ -353,6 +374,7 @@ namespace IronFrontier.UI
                 }
                 _sb.Append(" (dir err ").Append(s.Turret.AngularErrorDeg.ToString("F2")).Append(" deg)\n");
                 _sb.Append("Turret: ").Append(s.Turret.TurretYawLocalDeg.ToString("F1")).Append(" deg | Elev: ").Append(s.Turret.BarrelPitchLocalDeg.ToString("F1")).Append(" deg | ").Append(obsStr).Append('\n');
+                _sb.Append("Reticles: + Desired Dir | O Actual Barrel\n");
                 _sb.Append("Speed: ").Append(s.Vehicle.SpeedKmh.ToString("F1")).Append(" km/h | Mode: ").Append(s.Vehicle.DriveMode).Append(" | Grounded: ").Append(s.Vehicle.GroundedWheelCount).Append("/12\n");
                 _sb.Append("Surface: ").Append(s.Vehicle.DominantSurface).Append(" | Grade: ").Append(s.Vehicle.GroundInclinationDegrees.ToString("F1")).Append(" deg\n");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

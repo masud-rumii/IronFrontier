@@ -218,7 +218,15 @@ Game/Builds/macOS/IronFrontier.app/Contents/MacOS/IronFrontier \
 
 
 ## IF-007 / `v0.12` Scenes & Verification Commands
-- **Build Settings order:** `[0] Bootstrap`, `[1] FoundationTest`, `[2] EnvironmentTest` *(default startup)*, `[3] NetworkTest`, `[4] VehicleDynamicsTest`, `[5] TrackedNetworkTest`, `[6] TrackedAimTest`.
-- **Idempotent setups:** `IronFrontier.Editor.TrackedNetworkTestSetup.ConfigureAndVerify` and `IronFrontier.Editor.TrackedAimTestSetup.ConfigureAndVerify`.
+- **Build Settings order:** `[0] Bootstrap`, `[1] FoundationTest`, `[2] EnvironmentTest` *(legacy fixture pin)*, `[3] NetworkTest`, `[4] VehicleDynamicsTest`, `[5] TrackedNetworkTest`, `[6] TrackedAimTest`, `[7] CombatTest` *(IF-010 / `v0.18` default double-click startup)*.
+- **Idempotent setups:** `IronFrontier.Editor.TrackedNetworkTestSetup.ConfigureAndVerify`, `IronFrontier.Editor.TrackedAimTestSetup.ConfigureAndVerify`, and `IronFrontier.Editor.CombatTestSetup.BuildAndVerify`.
 - **Smoke automation:** `./scripts/run_if007_net_smoke.sh <3player-soak|collision-3way|rogue-and-invalid-rpc|disconnect-reconnect|host-shutdown|4th-client-rejected> [--snapshot-hz 30|60]`.
 - **Legacy regression:** `./scripts/run_if005_net_smoke.sh <scenario> --out-dir Game/Logs/if007/net-legacy`.
+
+## Release-Default Standalone Startup Policy (`IF-010 / v0.18+`)
+Double-clicking a built `IronFrontier.app` (no custom arguments or `.command` launcher) MUST open that release's primary gameplay scene directly without breaking Phase 1 `Bootstrap.unity → EnvironmentTest` regression fixtures:
+- **Authoritative constants:** `DesktopBuildPipeline.cs` (`AppVersion`, `MacBuildNumber`, `DefaultGameplayScene`, `DefaultWindowWidth`, `DefaultWindowHeight`).
+- **Runtime asset:** `Game/Assets/IronFrontier/Resources/ReleaseStartupConfig.asset` (generated and validated by `DesktopBuildPipeline.EnsureAndValidateReleaseStartupConfig()`, throwing if `DefaultGameplayScene` is missing or disabled in `EditorBuildSettings`).
+- **Scene resolution priority (`BootstrapSceneTransition.ResolveStartupScene`):** CLI `-ironfrontier-scene <name>` > `ReleaseStartupConfig.defaultGameplayScene` > legacy `Bootstrap.unity` `targetSceneName` (`EnvironmentTest`).
+- **Window clamping (`ClampWindowResolution`):** Applies `1920×1080` windowed where supported, clamped to display bounds.
+- **Requirement for every future milestone:** Update the `DesktopBuildPipeline` release constants, rebuild `ReleaseStartupConfig.asset`, and verify one clean **no-argument** launch of the versioned `.app` bundle before handoff.

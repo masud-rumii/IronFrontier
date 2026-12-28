@@ -1,0 +1,836 @@
+using System.Text;
+using IronFrontier.Presentation;
+using IronFrontier.Simulation;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace IronFrontier.UI
+{
+    public enum TacticalAimHudStyle
+    {
+        TacticalCurvedA = 0,
+        MinimalMilitaryB = 1,
+        ImmersiveCircularC = 2,
+        LegacyReference = 3
+    }
+
+    /// <summary>
+    /// Original IronFrontier integrated curved tactical aiming HUD (IF-010 redesign).
+    /// Supports three clean visual alternatives (A provisional default, B minimal military,
+    /// C immersive circular) plus an optional dev-only LegacyReference toggle pointing back
+    /// to TrackedAimHud for side-by-side comparison.
+    ///
+    /// Design principles:
+    ///   - Zero external assets: procedural SDF sprites + resolution-independent TacticalArcGraphic.
+    ///   - Fine central crosshair (desired aim) + refined hollow barrel ring (actual bore projection).
+    ///   - Left curved arc: smooth turret convergence / obstruction indicator.
+    ///   - Right curved arc: smooth automatic-reload progress sweep.
+    ///   - Crisp temporary diagonal X hit-confirmation marker + minimal READY / RELOADING text.
+    ///   - Zero technical telemetry clutter (dir err, parallax px, turret deg, grounding stay in F9 dev overlay).
+    /// </summary>
+    [DefaultExecutionOrder(220)]
+    [DisallowMultipleComponent]
+    public sealed class TacticalAimHud : MonoBehaviour
+    {
+        public static readonly Color ReadyColor = new Color(0.36f, 0.88f, 0.56f, 0.92f);
+        public static readonly Color AligningColor = new Color(0.92f, 0.95f, 0.98f, 0.88f);
+        public static readonly Color ReloadingColor = new Color(0.95f, 0.70f, 0.28f, 0.92f);
+        public static readonly Color WarningColor = new Color(0.96f, 0.44f, 0.26f, 0.95f);
+        public static readonly Color HitColor = new Color(0.95f, 1.00f, 0.88f, 0.96f);
+        private static readonly Color TrackBgColor = new Color(0.05f, 0.07f, 0.09f, 0.42f);
+        private static readonly Color OuterRingColor = new Color(0.84f, 0.90f, 0.94f, 0.24f);
+        private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.58f);
+
+        private const float MaxAlignmentSpanDeg = 45f;
+        private const float HitMarkerDurationSec = 0.28f;
+        private const float HitLabelDurationSec = 0.70f;
+
+        [Header("Dependencies")]
+        [SerializeField] private TrackedArticulatedVehicleAdapter vehicleAdapter;
+        [SerializeField] private TrackedAimCameraController aimCamera;
+        [SerializeField] private CombatTrainingController combatController;
+        [SerializeField] private VehicleAudioVfxDiagnosticsHud diagnosticsHud;
+        [SerializeField] private TrackedAimHud legacyHudReference;
+        [SerializeField] private GameObject legacyHudCanvasRoot;
+        [SerializeField] private GameObject legacyCombatPanelRoot;
+        [SerializeField] private TacticalAimHudStyle activeStyle = TacticalAimHudStyle.MinimalMilitaryB;
+
+        [Header("Reticle Roots")]
+        [SerializeField] private RectTransform desiredCenterRoot;
+        [SerializeField] private Image crosshairImage;
+        [SerializeField] private RectTransform barrelRingRoot;
+        [SerializeField] private Image barrelRingImage;
+        [SerializeField] private RectTransform hitMarkerRoot;
+        [SerializeField] private Image hitMarkerImage;
+
+        [Header("Curved Arcs")]
+        [SerializeField] private TacticalArcGraphic leftTrackArc;
+        [SerializeField] private TacticalArcGraphic leftFillArc;
+        [SerializeField] private TacticalArcGraphic rightTrackArc;
+        [SerializeField] private TacticalArcGraphic rightFillArc;
+        [SerializeField] private TacticalArcGraphic outerRingTop;
+        [SerializeField] private TacticalArcGraphic outerRingBottom;
+
+        [Header("Compact Typography")]
+        [SerializeField] private Text aimStateLabel;
+        [SerializeField] private Text distanceLabel;
+        [SerializeField] private Image aimStatePill;
+        [SerializeField] private Text hitFlashLabel;
+        [SerializeField] private Text topBadgeText;
+        [SerializeField] private Text bottomLeftText;
+        [SerializeField] private Text bottomRightText;
+
+        private readonly StringBuilder _sb = new StringBuilder(128);
+        private Camera _cam;
+        private Texture2D _crossTexA, _crossTexB, _crossTexC, _ringTex, _hitTex;
+        private Sprite _crossSpriteA, _crossSpriteB, _crossSpriteC, _ringSprite, _hitSprite;
+
+        private float _smoothedAlignFill = 1f;
+        private float _smoothedReloadFill = 1f;
+        private float _hitMarkerTimer;
+        private float _lastKnownHitBanner;
+        private float _cornerTextTimer;
+        private int _lastDisplayedDistanceM = -1;
+        private bool _initialized;
+
+        public TacticalAimHudStyle ActiveStyle => activeStyle;
+        public string ActiveStyleShortName => activeStyle switch
+        {
+            TacticalAimHudStyle.TacticalCurvedA => "A",
+            TacticalAimHudStyle.MinimalMilitaryB => "B",
+            TacticalAimHudStyle.ImmersiveCircularC => "C",
+            _ => "Legacy"
+        };
+        public TrackedReticleVisualStatus CurrentAimStatus { get; private set; }
+        public string CurrentAimLabelText => aimStateLabel != null ? aimStateLabel.text : string.Empty;
+        public string CurrentDistanceLabelText => distanceLabel != null && distanceLabel.gameObject.activeSelf ? distanceLabel.text : string.Empty;
+        public bool IsDistanceLabelVisible => distanceLabel != null && distanceLabel.gameObject.activeSelf;
+        public RectTransform DistanceLabelRect => distanceLabel != null ? distanceLabel.rectTransform : null;
+        public float CurrentLeftArcFill01 => leftFillArc != null ? leftFillArc.Fill01 : 0f;
+        public float CurrentRightArcFill01 => rightFillArc != null ? rightFillArc.Fill01 : 0f;
+        public float CurrentConvergenceErrorPx { get; private set; }
+        public bool IsHitMarkerVisible => hitMarkerRoot != null && hitMarkerRoot.gameObject.activeSelf;
+        public bool IsBarrelOffscreen { get; private set; }
+        public Vector2 DesiredScreenPosition => desiredCenterRoot != null ? (Vector2)desiredCenterRoot.position : Vector2.zero;
+        public Vector2 BarrelScreenPosition => barrelRingRoot != null ? (Vector2)barrelRingRoot.position : Vector2.zero;
+
+        /// <summary>
+        /// Pure convergence ratio [0..1] for the left curved alignment arc.
+        /// 1.0 = aligned on target; decreases smoothly with angular error.
+        /// </summary>
+        public static float EvaluateAlignmentFill01(float angularErrorDeg)
+        {
+            return 1f - Mathf.Clamp01(Mathf.Max(0f, angularErrorDeg) / MaxAlignmentSpanDeg);
+        }
+
+        /// <summary>
+        /// Pure formatting helper for the compact HUD B distance readout.
+        /// Returns false when distance information is unavailable, non-finite, or non-positive.
+        /// </summary>
+        public static bool TryFormatDistanceLabel(bool hasValidHit, float distanceM, out int roundedMeters, out string formatted)
+        {
+            roundedMeters = -1;
+            formatted = string.Empty;
+            if (!hasValidHit || float.IsNaN(distanceM) || float.IsInfinity(distanceM) || distanceM < 0.5f || distanceM > 999f)
+            {
+                return false;
+            }
+            roundedMeters = Mathf.RoundToInt(distanceM);
+            formatted = $"{roundedMeters} m";
+            return true;
+        }
+
+        /// <summary>
+        /// Pure status text helper keeping player-facing copy minimal and free of debug jargon.
+        /// </summary>
+        public static string EvaluateCompactStateText(
+            TacticalAimHudStyle style,
+            TrackedReticleStatusEvaluation eval,
+            ReloadState reloadState,
+            float reloadRemainingSec,
+            FireRejectReason lastReject)
+        {
+            if (eval.IsObstructed || lastReject == FireRejectReason.BarrelObstructed)
+            {
+                return style == TacticalAimHudStyle.MinimalMilitaryB ? "BLOCKED" : "OBSTRUCTED";
+            }
+            if (eval.IsMechanicalLimit)
+            {
+                return style == TacticalAimHudStyle.MinimalMilitaryB ? "LIMIT" : "ELEV LIMIT";
+            }
+            if (reloadState == ReloadState.Reloading)
+            {
+                return style == TacticalAimHudStyle.MinimalMilitaryB
+                    ? $"{reloadRemainingSec:F1}s"
+                    : (style == TacticalAimHudStyle.ImmersiveCircularC
+                        ? $"RELOADING · {reloadRemainingSec:F1}s"
+                        : $"RELOADING {reloadRemainingSec:F1}s");
+            }
+            if (reloadState == ReloadState.Disabled)
+            {
+                return "DISABLED";
+            }
+            return "READY";
+        }
+
+        public void ConfigureReferences(
+            TrackedArticulatedVehicleAdapter adapter,
+            TrackedAimCameraController cam,
+            CombatTrainingController combat,
+            TrackedAimHud legacyHud,
+            GameObject legacyCanvas,
+            GameObject legacyCombatPanel,
+            RectTransform centerRoot,
+            Image crosshairImg,
+            RectTransform barrelRoot,
+            Image barrelImg,
+            RectTransform hitRoot,
+            Image hitImg,
+            TacticalArcGraphic lTrack,
+            TacticalArcGraphic lFill,
+            TacticalArcGraphic rTrack,
+            TacticalArcGraphic rFill,
+            TacticalArcGraphic oTop,
+            TacticalArcGraphic oBot,
+            Text stateTxt,
+            Image statePill,
+            Text hitTxt,
+            Text topBadge,
+            Text botLeft,
+            Text botRight)
+        {
+            vehicleAdapter = adapter;
+            aimCamera = cam;
+            combatController = combat;
+            legacyHudReference = legacyHud;
+            legacyHudCanvasRoot = legacyCanvas;
+            legacyCombatPanelRoot = legacyCombatPanel;
+            desiredCenterRoot = centerRoot;
+            crosshairImage = crosshairImg;
+            barrelRingRoot = barrelRoot;
+            barrelRingImage = barrelImg;
+            hitMarkerRoot = hitRoot;
+            hitMarkerImage = hitImg;
+            leftTrackArc = lTrack;
+            leftFillArc = lFill;
+            rightTrackArc = rTrack;
+            rightFillArc = rFill;
+            outerRingTop = oTop;
+            outerRingBottom = oBot;
+            aimStateLabel = stateTxt;
+            aimStatePill = statePill;
+            hitFlashLabel = hitTxt;
+            topBadgeText = topBadge;
+            bottomLeftText = botLeft;
+            bottomRightText = botRight;
+            _cam = cam != null ? cam.GetComponent<Camera>() : null;
+        }
+
+        public void SetStyle(TacticalAimHudStyle style)
+        {
+            activeStyle = style;
+            if (!_initialized) InitializeVisuals();
+            ApplyStyleGeometry();
+            RefreshNow();
+        }
+
+        public void CycleStyle()
+        {
+            int next = ((int)activeStyle + 1) % 4;
+            SetStyle((TacticalAimHudStyle)next);
+        }
+
+        private void Awake()
+        {
+            if (vehicleAdapter == null) vehicleAdapter = FindAnyObjectByType<TrackedArticulatedVehicleAdapter>();
+            if (aimCamera == null) aimCamera = FindAnyObjectByType<TrackedAimCameraController>();
+            if (combatController == null) combatController = FindAnyObjectByType<CombatTrainingController>();
+            if (diagnosticsHud == null) diagnosticsHud = FindAnyObjectByType<VehicleAudioVfxDiagnosticsHud>();
+            if (legacyHudReference == null) legacyHudReference = FindAnyObjectByType<TrackedAimHud>(FindObjectsInactive.Include);
+            _cam = aimCamera != null ? aimCamera.GetComponent<Camera>() : null;
+            if (combatController != null && diagnosticsHud != null)
+            {
+                combatController.SetExternalUiBlockCheck(diagnosticsHud.IsPointerOverOverlay);
+                diagnosticsHud.SetExtraDiagnosticsProvider(BuildDevDiagnosticsText);
+            }
+
+#if !UNITY_EDITOR
+            if (Application.isEditor || Debug.isDebugBuild)
+            {
+                string[] args = System.Environment.GetCommandLineArgs();
+                for (int i = 0; i < args.Length - 1; i++)
+                {
+                    if (args[i] == "-ironfrontier-hud-style")
+                    {
+                        string v = args[i + 1].Trim().ToUpperInvariant();
+                        if (v == "A") activeStyle = TacticalAimHudStyle.TacticalCurvedA;
+                        else if (v == "B") activeStyle = TacticalAimHudStyle.MinimalMilitaryB;
+                        else if (v == "C") activeStyle = TacticalAimHudStyle.ImmersiveCircularC;
+                        else if (v == "LEGACY") activeStyle = TacticalAimHudStyle.LegacyReference;
+                    }
+                }
+            }
+#endif
+
+            InitializeVisuals();
+            ApplyStyleGeometry();
+        }
+
+        private void OnDestroy()
+        {
+            DestroySpriteAndTex(ref _crossSpriteA, ref _crossTexA);
+            DestroySpriteAndTex(ref _crossSpriteB, ref _crossTexB);
+            DestroySpriteAndTex(ref _crossSpriteC, ref _crossTexC);
+            DestroySpriteAndTex(ref _ringSprite, ref _ringTex);
+            DestroySpriteAndTex(ref _hitSprite, ref _hitTex);
+        }
+
+        private static void DestroySpriteAndTex(ref Sprite s, ref Texture2D t)
+        {
+            if (s != null) { Destroy(s); s = null; }
+            if (t != null) { Destroy(t); t = null; }
+        }
+
+        private void InitializeVisuals()
+        {
+            if (_initialized) return;
+            _crossSpriteA = BuildCrosshairSprite(out _crossTexA, 128, tickLen: 22f, gap: 11f, stroke: 2.1f, centerDot: 2.8f, stadia: false);
+            _crossSpriteB = BuildCrosshairSprite(out _crossTexB, 128, tickLen: 16f, gap: 15f, stroke: 1.5f, centerDot: 0f, stadia: false);
+            _crossSpriteC = BuildCrosshairSprite(out _crossTexC, 128, tickLen: 24f, gap: 10f, stroke: 2.0f, centerDot: 2.6f, stadia: true);
+            _ringSprite = BuildBarrelRingSprite(out _ringTex, 96);
+            _hitSprite = BuildHitMarkerSprite(out _hitTex, 96);
+
+            if (barrelRingImage != null) { barrelRingImage.sprite = _ringSprite; barrelRingImage.preserveAspect = true; }
+            if (hitMarkerImage != null) { hitMarkerImage.sprite = _hitSprite; hitMarkerImage.preserveAspect = true; }
+            if (hitMarkerRoot != null) hitMarkerRoot.gameObject.SetActive(false);
+            if (hitFlashLabel != null) hitFlashLabel.gameObject.SetActive(false);
+            _initialized = true;
+        }
+
+        private void ApplyStyleGeometry()
+        {
+            bool useLegacy = activeStyle == TacticalAimHudStyle.LegacyReference;
+            if (legacyHudCanvasRoot != null) legacyHudCanvasRoot.SetActive(useLegacy);
+            if (legacyCombatPanelRoot != null) legacyCombatPanelRoot.SetActive(useLegacy);
+
+            if (desiredCenterRoot != null) desiredCenterRoot.gameObject.SetActive(!useLegacy);
+            if (barrelRingRoot != null) barrelRingRoot.gameObject.SetActive(!useLegacy);
+            if (topBadgeText != null) topBadgeText.gameObject.SetActive(!useLegacy);
+            if (bottomLeftText != null) bottomLeftText.gameObject.SetActive(!useLegacy);
+            if (bottomRightText != null) bottomRightText.gameObject.SetActive(!useLegacy);
+            if (useLegacy)
+            {
+                if (hitMarkerRoot != null) hitMarkerRoot.gameObject.SetActive(false);
+                if (hitFlashLabel != null) hitFlashLabel.gameObject.SetActive(false);
+                if (distanceLabel != null) distanceLabel.gameObject.SetActive(false);
+                return;
+            }
+
+            float radius;
+            float thickness;
+            float halfSpan;
+            float ringSize;
+            float crossSize;
+            bool showOuter;
+            bool showPill;
+            Sprite crossSprite;
+            int fontSize;
+            float labelY;
+
+            switch (activeStyle)
+            {
+                case TacticalAimHudStyle.MinimalMilitaryB:
+                    radius = 74f; thickness = 2.6f; halfSpan = 34f; ringSize = 22f; crossSize = 52f;
+                    showOuter = false; showPill = false; crossSprite = _crossSpriteB; fontSize = 13; labelY = -88f;
+                    break;
+                case TacticalAimHudStyle.ImmersiveCircularC:
+                    radius = 90f; thickness = 4.6f; halfSpan = 68f; ringSize = 32f; crossSize = 68f;
+                    showOuter = true; showPill = true; crossSprite = _crossSpriteC; fontSize = 13; labelY = -118f;
+                    break;
+                default: // TacticalCurvedA
+                    radius = 86f; thickness = 4.0f; halfSpan = 48f; ringSize = 28f; crossSize = 60f;
+                    showOuter = false; showPill = true; crossSprite = _crossSpriteA; fontSize = 14; labelY = -98f;
+                    break;
+            }
+
+            if (crosshairImage != null)
+            {
+                crosshairImage.sprite = crossSprite;
+                crosshairImage.preserveAspect = true;
+                crosshairImage.rectTransform.sizeDelta = new Vector2(crossSize, crossSize);
+            }
+            if (barrelRingRoot != null)
+            {
+                barrelRingRoot.sizeDelta = new Vector2(ringSize, ringSize);
+            }
+
+            // Left arc: spans bottom-left -> top-left (180 + halfSpan down to 180 - halfSpan)
+            float leftStart = 180f + halfSpan;
+            float leftEnd = 180f - halfSpan;
+            if (leftTrackArc != null) { leftTrackArc.SetArc(radius, thickness + 2.2f, leftStart, leftEnd, 36); leftTrackArc.SetFill(1f); leftTrackArc.color = TrackBgColor; }
+            if (leftFillArc != null) { leftFillArc.SetArc(radius, thickness, leftStart, leftEnd, 36); }
+
+            // Right arc: spans bottom-right -> top-right (-halfSpan up to +halfSpan)
+            float rightStart = -halfSpan;
+            float rightEnd = halfSpan;
+            if (rightTrackArc != null) { rightTrackArc.SetArc(radius, thickness + 2.2f, rightStart, rightEnd, 36); rightTrackArc.SetFill(1f); rightTrackArc.color = TrackBgColor; }
+            if (rightFillArc != null) { rightFillArc.SetArc(radius, thickness, rightStart, rightEnd, 36); }
+
+            if (outerRingTop != null)
+            {
+                outerRingTop.gameObject.SetActive(showOuter);
+                if (showOuter) { outerRingTop.SetArc(104f, 1.8f, 22f, 158f, 44); outerRingTop.SetFill(1f); outerRingTop.color = OuterRingColor; }
+            }
+            if (outerRingBottom != null)
+            {
+                outerRingBottom.gameObject.SetActive(showOuter);
+                if (showOuter) { outerRingBottom.SetArc(104f, 1.8f, 202f, 338f, 44); outerRingBottom.SetFill(1f); outerRingBottom.color = OuterRingColor; }
+            }
+
+            if (aimStateLabel != null)
+            {
+                aimStateLabel.fontSize = fontSize;
+                aimStateLabel.rectTransform.anchoredPosition = new Vector2(0f, labelY);
+            }
+            if (distanceLabel != null)
+            {
+                bool showDistanceSlot = activeStyle == TacticalAimHudStyle.MinimalMilitaryB;
+                distanceLabel.fontSize = 13;
+                distanceLabel.color = new Color(0.93f, 0.96f, 0.98f, 0.85f);
+                distanceLabel.rectTransform.anchoredPosition = new Vector2(0f, 62f);
+                if (!showDistanceSlot && distanceLabel.gameObject.activeSelf)
+                {
+                    distanceLabel.gameObject.SetActive(false);
+                }
+                _lastDisplayedDistanceM = -1;
+            }
+            if (aimStatePill != null)
+            {
+                aimStatePill.gameObject.SetActive(showPill);
+                aimStatePill.rectTransform.anchoredPosition = new Vector2(0f, labelY);
+                aimStatePill.rectTransform.sizeDelta = activeStyle == TacticalAimHudStyle.ImmersiveCircularC
+                    ? new Vector2(154f, 24f)
+                    : new Vector2(128f, 22f);
+                aimStatePill.color = activeStyle == TacticalAimHudStyle.ImmersiveCircularC
+                    ? new Color(0.05f, 0.07f, 0.09f, 0.62f)
+                    : new Color(0.05f, 0.07f, 0.09f, 0.50f);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (Application.isEditor || Debug.isDebugBuild)
+            {
+                if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
+                {
+                    CycleStyle();
+                }
+            }
+
+            if (activeStyle == TacticalAimHudStyle.LegacyReference)
+            {
+                return;
+            }
+
+            RefreshVisuals(Time.unscaledDeltaTime, forceText: false);
+        }
+
+        public void RefreshNow()
+        {
+            if (activeStyle == TacticalAimHudStyle.LegacyReference)
+            {
+                if (legacyHudReference != null) legacyHudReference.RefreshNow();
+                return;
+            }
+            RefreshVisuals(0.016f, forceText: true);
+        }
+
+        public void TriggerHitFeedback()
+        {
+            _hitMarkerTimer = HitMarkerDurationSec;
+        }
+
+        private string BuildDevDiagnosticsText()
+        {
+            if (vehicleAdapter == null || vehicleAdapter.Simulator == null) return string.Empty;
+            TrackedVehicleAimStateSnapshot s = vehicleAdapter.CurrentState;
+            CombatStateSnapshot c = combatController != null ? combatController.CurrentSnapshot : default;
+            string obs = vehicleAdapter.BarrelObstructed ? $"OBS {vehicleAdapter.BarrelObstructionDistanceM:F1}m" : $"{vehicleAdapter.BarrelObstructionDistanceM:F0}m CLEAR";
+            return $"--- Aim / Combat Telemetry (Dev) ---\n" +
+                   $"HUD Style: {ActiveStyleShortName} [F8] | Conv: {(aimCamera != null && aimCamera.UseAimPointConvergence ? "ON" : "OFF")}\n" +
+                   $"Dir Err: {s.Turret.AngularErrorDeg:F2} deg | Offset: {CurrentConvergenceErrorPx:F1} px\n" +
+                   $"Turret: {s.Turret.TurretYawLocalDeg:F1} deg | Elev: {s.Turret.BarrelPitchLocalDeg:F1} deg | {obs}\n" +
+                   $"Grounded: {s.Vehicle.GroundedWheelCount}/12 | Grade: {s.Vehicle.GroundInclinationDegrees:F1} deg | Pool: {c.ActiveProjectileCount}/{c.PoolCapacity}";
+        }
+
+        private void RefreshVisuals(float dt, bool forceText)
+        {
+            if (vehicleAdapter == null || vehicleAdapter.Simulator == null) return;
+            if (_cam == null && aimCamera != null) _cam = aimCamera.GetComponent<Camera>();
+
+            TrackedVehicleAimStateSnapshot snap = vehicleAdapter.CurrentState;
+            CombatStateSnapshot combat = combatController != null ? combatController.CurrentSnapshot : default;
+
+            // Desired center reticle stays locked to screen center in aiming mode; follows preserved world point in free-look.
+            if (desiredCenterRoot != null)
+            {
+                if (_cam != null && aimCamera != null && (aimCamera.IsFreeLooking || aimCamera.IsReturningFromFreeLook))
+                {
+                    desiredCenterRoot.position = ProjectClamped(_cam, aimCamera.DesiredAimWorldPoint, out _);
+                }
+                else
+                {
+                    desiredCenterRoot.anchoredPosition = Vector2.zero;
+                }
+            }
+
+            bool barrelOffscreen = false;
+            if (barrelRingRoot != null && _cam != null)
+            {
+                Vector3 barrelProj = ProjectClamped(_cam, vehicleAdapter.ActualBarrelAimWorldPoint, out barrelOffscreen);
+                barrelRingRoot.position = barrelProj;
+            }
+            IsBarrelOffscreen = barrelOffscreen;
+            CurrentConvergenceErrorPx = (desiredCenterRoot != null && barrelRingRoot != null)
+                ? Vector2.Distance(desiredCenterRoot.position, barrelRingRoot.position)
+                : 0f;
+
+            TrackedReticleStatusEvaluation eval = TrackedAimHud.EvaluateReticleStatus(
+                in snap.Turret,
+                vehicleAdapter.BarrelObstructed,
+                barrelOffscreen);
+            CurrentAimStatus = eval.Status;
+
+            // Color semantics: calm tactical tones, zero neon
+            Color alignColor = eval.Status == TrackedReticleVisualStatus.Warning
+                ? WarningColor
+                : (eval.Status == TrackedReticleVisualStatus.DirectionAligned ? ReadyColor : AligningColor);
+            Color reloadColor = !combat.IsValid || combat.ReloadState == ReloadState.Ready
+                ? (eval.IsObstructed ? WarningColor : ReadyColor)
+                : (combat.ReloadState == ReloadState.Reloading ? ReloadingColor : WarningColor);
+
+            float targetAlign = EvaluateAlignmentFill01(snap.Turret.AngularErrorDeg);
+            float targetReload = combat.IsValid ? Mathf.Clamp01(combat.ReloadProgress01) : 1f;
+            float smooth = forceText ? 1f : (1f - Mathf.Exp(-14f * Mathf.Max(0.001f, dt)));
+            _smoothedAlignFill = Mathf.Lerp(_smoothedAlignFill, targetAlign, smooth);
+            _smoothedReloadFill = Mathf.Lerp(_smoothedReloadFill, targetReload, smooth);
+
+            if (leftFillArc != null)
+            {
+                leftFillArc.SetFill(_smoothedAlignFill);
+                leftFillArc.color = alignColor;
+            }
+            if (rightFillArc != null)
+            {
+                rightFillArc.SetFill(_smoothedReloadFill);
+                rightFillArc.color = reloadColor;
+            }
+            if (barrelRingImage != null)
+            {
+                barrelRingImage.color = alignColor;
+            }
+            if (crosshairImage != null)
+            {
+                crosshairImage.color = eval.Status == TrackedReticleVisualStatus.Warning
+                    ? Color.Lerp(AligningColor, WarningColor, 0.35f)
+                    : AligningColor;
+            }
+
+            // Detect new target hits cleanly without event wiring leaks
+            if (combatController != null)
+            {
+                float bannerRem = combatController.LastHitBannerRemaining;
+                if (bannerRem > _lastKnownHitBanner + 0.05f && combatController.LastHitKind == CombatHitKind.TrainingTarget)
+                {
+                    _hitMarkerTimer = HitMarkerDurationSec;
+                }
+                _lastKnownHitBanner = bannerRem;
+            }
+
+            if (_hitMarkerTimer > 0f)
+            {
+                _hitMarkerTimer = Mathf.Max(0f, _hitMarkerTimer - dt);
+                float k = _hitMarkerTimer / HitMarkerDurationSec;
+                if (hitMarkerRoot != null)
+                {
+                    if (!hitMarkerRoot.gameObject.activeSelf) hitMarkerRoot.gameObject.SetActive(true);
+                    float scale = Mathf.Lerp(1.22f, 0.92f, k);
+                    hitMarkerRoot.localScale = new Vector3(scale, scale, 1f);
+                }
+                if (hitMarkerImage != null)
+                {
+                    Color hc = HitColor;
+                    hc.a *= Mathf.Clamp01(k * 1.4f);
+                    hitMarkerImage.color = hc;
+                }
+            }
+            else if (hitMarkerRoot != null && hitMarkerRoot.gameObject.activeSelf)
+            {
+                hitMarkerRoot.gameObject.SetActive(false);
+            }
+
+            if (hitFlashLabel != null && combatController != null)
+            {
+                bool showHit = combatController.LastHitBannerRemaining > (0.85f - HitLabelDurationSec) &&
+                               combatController.LastHitKind == CombatHitKind.TrainingTarget;
+                if (hitFlashLabel.gameObject.activeSelf != showHit) hitFlashLabel.gameObject.SetActive(showHit);
+                if (showHit)
+                {
+                    hitFlashLabel.text = $"HIT · {combatController.LastHitDistanceM:F0} m";
+                }
+            }
+
+            if (aimStateLabel != null)
+            {
+                string stateStr = EvaluateCompactStateText(
+                    activeStyle,
+                    eval,
+                    combat.IsValid ? combat.ReloadState : ReloadState.Ready,
+                    combat.IsValid ? combat.ReloadRemainingSeconds : 0f,
+                    combat.IsValid ? combat.LastFireRejectReason : FireRejectReason.None);
+                aimStateLabel.text = stateStr;
+                aimStateLabel.color = eval.Status == TrackedReticleVisualStatus.Warning
+                    ? WarningColor
+                    : (combat.IsValid && combat.ReloadState == ReloadState.Reloading ? ReloadingColor : ReadyColor);
+            }
+
+            if (distanceLabel != null)
+            {
+                UpdateDistanceLabel();
+            }
+
+            _cornerTextTimer += dt;
+            if (forceText || _cornerTextTimer >= 0.08f)
+            {
+                _cornerTextTimer = 0f;
+                RefreshCornerLabels(in snap, in combat);
+            }
+        }
+
+        private void UpdateDistanceLabel()
+        {
+            if (activeStyle != TacticalAimHudStyle.MinimalMilitaryB || aimCamera == null)
+            {
+                if (distanceLabel.gameObject.activeSelf) distanceLabel.gameObject.SetActive(false);
+                _lastDisplayedDistanceM = -1;
+                return;
+            }
+
+            bool hasHit = aimCamera.DesiredAimHitSomething;
+            float distM = 0f;
+            if (hasHit)
+            {
+                Vector3 origin = vehicleAdapter != null && vehicleAdapter.MuzzlePoint != null
+                    ? vehicleAdapter.MuzzlePoint.position
+                    : (vehicleAdapter != null ? vehicleAdapter.transform.position : aimCamera.transform.position);
+                distM = Vector3.Distance(origin, aimCamera.DesiredAimWorldPoint);
+            }
+
+            if (!hasHit || float.IsNaN(distM) || float.IsInfinity(distM) || distM < 0.5f || distM > 999f)
+            {
+                if (distanceLabel.gameObject.activeSelf) distanceLabel.gameObject.SetActive(false);
+                _lastDisplayedDistanceM = -1;
+                return;
+            }
+
+            int rounded = Mathf.RoundToInt(distM);
+            if (!distanceLabel.gameObject.activeSelf) distanceLabel.gameObject.SetActive(true);
+            if (rounded != _lastDisplayedDistanceM)
+            {
+                _lastDisplayedDistanceM = rounded;
+                _sb.Clear();
+                _sb.Append(rounded).Append(" m");
+                distanceLabel.text = _sb.ToString();
+            }
+        }
+
+        private void RefreshCornerLabels(in TrackedVehicleAimStateSnapshot snap, in CombatStateSnapshot combat)
+        {
+            string viewLabel = aimCamera != null && aimCamera.ViewMode == TrackedAimViewMode.Gunner ? "Gunner" : "Third-Person";
+            if (aimCamera != null && aimCamera.IsFreeLooking) viewLabel += " · Free-Look";
+
+            if (topBadgeText != null)
+            {
+                _sb.Clear();
+                _sb.Append("IronFrontier v").Append(Application.version).Append("  ·  ").Append(viewLabel);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                _sb.Append("  ·  HUD: ").Append(ActiveStyleShortName).Append(" [F8]");
+#endif
+                topBadgeText.text = _sb.ToString();
+            }
+
+            if (bottomLeftText != null)
+            {
+                _sb.Clear();
+                _sb.Append(snap.Vehicle.SpeedKmh.ToString("F0")).Append(" km/h  ·  ")
+                   .Append(vehicleAdapter.ActiveHandlingPresetLabel)
+                   .Append("\nWASD · LMB Fire · Shift View · RMB Look · F5 Reset · Esc");
+                bottomLeftText.text = _sb.ToString();
+            }
+
+            if (bottomRightText != null && combat.IsValid)
+            {
+                _sb.Clear();
+                _sb.Append("Shots ").Append(combat.ShotsFired).Append("  ·  Hits ").Append(combat.HitsScored);
+                bottomRightText.text = _sb.ToString();
+            }
+        }
+
+        private static Vector3 ProjectClamped(Camera cam, Vector3 worldPos, out bool clamped)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(worldPos);
+            const float pad = 28f;
+            float w = Screen.width;
+            float h = Screen.height;
+            clamped = false;
+
+            if (sp.z < 0.05f)
+            {
+                clamped = true;
+                sp.x = w - sp.x;
+                sp.y = h - sp.y;
+            }
+            float cx = Mathf.Clamp(sp.x, pad, Mathf.Max(pad, w - pad));
+            float cy = Mathf.Clamp(sp.y, pad, Mathf.Max(pad, h - pad));
+            if (Mathf.Abs(cx - sp.x) > 0.5f || Mathf.Abs(cy - sp.y) > 0.5f) clamped = true;
+            return new Vector3(cx, cy, 0f);
+        }
+
+        private static Sprite BuildCrosshairSprite(out Texture2D tex, int size, float tickLen, float gap, float stroke, float centerDot, bool stadia)
+        {
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float half = (size - 1) * 0.5f;
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - half;
+                    float dy = y - half;
+                    float ax = Mathf.Abs(dx);
+                    float ay = Mathf.Abs(dy);
+
+                    float core = 0f;
+                    float shadow = 0f;
+
+                    // Horizontal & vertical ticks
+                    float hTick = SegmentMask(ax, ay, gap, gap + tickLen, stroke * 0.5f);
+                    float vTick = SegmentMask(ay, ax, gap, gap + tickLen, stroke * 0.5f);
+                    float hSh = SegmentMask(ax, ay, gap - 1f, gap + tickLen + 1f, stroke * 0.5f + 1.2f);
+                    float vSh = SegmentMask(ay, ax, gap - 1f, gap + tickLen + 1f, stroke * 0.5f + 1.2f);
+                    core = Mathf.Max(core, Mathf.Max(hTick, vTick));
+                    shadow = Mathf.Max(shadow, Mathf.Max(hSh, vSh));
+
+                    if (centerDot > 0f)
+                    {
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        core = Mathf.Max(core, Mathf.Clamp01(centerDot - d + 0.6f));
+                        shadow = Mathf.Max(shadow, Mathf.Clamp01(centerDot + 1.3f - d + 0.6f));
+                    }
+
+                    if (stadia)
+                    {
+                        float s1 = SegmentMask(ay, Mathf.Abs(ax - (gap + 14f)), 0f, 4.5f, 0.7f);
+                        float s2 = SegmentMask(ax, Mathf.Abs(dy + (gap + 12f)), 0f, 4.5f, 0.7f);
+                        core = Mathf.Max(core, Mathf.Max(s1, s2) * 0.75f);
+                        shadow = Mathf.Max(shadow, Mathf.Max(s1, s2) * 0.55f);
+                    }
+
+                    px[y * size + x] = BlendCoreShadow(core, shadow);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, makeNoLongerReadable: true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildBarrelRingSprite(out Texture2D tex, int size)
+        {
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float half = (size - 1) * 0.5f;
+            var px = new Color32[size * size];
+            const float midR = 30f;
+            const float halfStroke = 2.6f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - half;
+                    float dy = y - half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ringDist = Mathf.Abs(d - midR);
+                    float core = Mathf.Clamp01(halfStroke - ringDist + 0.75f);
+                    float shadow = Mathf.Clamp01(halfStroke + 1.5f - ringDist + 0.75f);
+
+                    // 4 crisp cardinal micro-ticks inside the ring
+                    float pipH = SegmentMask(Mathf.Abs(dx), Mathf.Abs(dy), midR - 6.5f, midR - 2.0f, 1.0f);
+                    float pipV = SegmentMask(Mathf.Abs(dy), Mathf.Abs(dx), midR - 6.5f, midR - 2.0f, 1.0f);
+                    core = Mathf.Max(core, Mathf.Max(pipH, pipV) * 0.9f);
+                    shadow = Mathf.Max(shadow, Mathf.Max(pipH, pipV) * 0.65f);
+
+                    px[y * size + x] = BlendCoreShadow(core, shadow);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, makeNoLongerReadable: true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildHitMarkerSprite(out Texture2D tex, int size)
+        {
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float half = (size - 1) * 0.5f;
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - half;
+                    float dy = y - half;
+                    // Rotate 45 deg for crisp diagonal X hit confirmation ticks
+                    float u = Mathf.Abs(dx * 0.70710678f + dy * 0.70710678f);
+                    float v = Mathf.Abs(-dx * 0.70710678f + dy * 0.70710678f);
+                    float c1 = SegmentMask(u, v, 14f, 29f, 1.6f);
+                    float c2 = SegmentMask(v, u, 14f, 29f, 1.6f);
+                    float s1 = SegmentMask(u, v, 13f, 30f, 2.8f);
+                    float s2 = SegmentMask(v, u, 13f, 30f, 2.8f);
+                    px[y * size + x] = BlendCoreShadow(Mathf.Max(c1, c2), Mathf.Max(s1, s2));
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, makeNoLongerReadable: true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static float SegmentMask(float along, float across, float start, float end, float halfWidth)
+        {
+            float mAlong = Mathf.Clamp01(along - start + 0.6f) * Mathf.Clamp01(end - along + 0.6f);
+            float mAcross = Mathf.Clamp01(halfWidth - across + 0.6f);
+            return mAlong * mAcross;
+        }
+
+        private static Color32 BlendCoreShadow(float core, float shadow)
+        {
+            float sA = shadow * ShadowColor.a;
+            float outA = core + sA * (1f - core);
+            if (outA <= 0.001f) return new Color32(0, 0, 0, 0);
+            float c = core / outA;
+            byte v = (byte)Mathf.RoundToInt(Mathf.Clamp01(c) * 255f);
+            byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(outA) * 255f);
+            return new Color32(v, v, v, a);
+        }
+    }
+}

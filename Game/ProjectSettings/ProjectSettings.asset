@@ -42,8 +42,8 @@ PlayerSettings:
     height: 1
   m_SplashScreenLogos: []
   m_VirtualRealitySplashScreen: {fileID: 0}
-  defaultScreenWidth: 1280
-  defaultScreenHeight: 720
+  defaultScreenWidth: 1920
+  defaultScreenHeight: 1080
   defaultScreenWidthWeb: 960
   defaultScreenHeightWeb: 600
   webProgressiveAssetLoading: 0
@@ -161,11 +161,11 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 0.16
+  bundleVersion: 0.18
   preloadedAssets:
   - {fileID: 11400000, guid: 2872b8b7e119b4e569ce0d399dd3dd38, type: 2}
   - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  - {fileID: 11400000, guid: fbc751cda23f24315bc5af521f666b0f, type: 2}
+  - {fileID: 11400000, guid: 7bd078d2286be4c37b2b8acb815a8566, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   xboxOneDisableKinectGpuReservation: 1
@@ -189,7 +189,7 @@ PlayerSettings:
     Standalone: com.Unity-Technologies.URP-Blank
     iPhone: com.Unity-Technologies.URP-Blank
   buildNumber:
-    Standalone: 16
+    Standalone: 18
     VisionOS: 0
     iPhone: 0
     tvOS: 0

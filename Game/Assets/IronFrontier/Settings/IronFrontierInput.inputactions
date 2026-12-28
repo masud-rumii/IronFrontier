@@ -187,6 +187,34 @@
                     "isPartOfComposite": false
                 }
             ]
+        },
+        {
+            "name": "Combat",
+            "id": "9a1c3e50-4b2d-4c8f-8e1a-2f3b4c5d6e01",
+            "actions": [
+                {
+                    "name": "FirePrimary",
+                    "type": "Button",
+                    "id": "b12d4f60-5c3e-4d9a-9f2b-3a4c5d6e7f02",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "c23e5a70-6d4f-4e0b-a03c-4b5d6e7f8a03",
+                    "path": "<Mouse>/leftButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "KeyboardMouse",
+                    "action": "FirePrimary",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
         }
     ],
     "controlSchemes": [

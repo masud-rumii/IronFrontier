@@ -42,6 +42,7 @@ namespace IronFrontier.Presentation
         [SerializeField] private Vector3 spawnGroundPosition = new Vector3(0f, 0f, -180f);
         [SerializeField] private float spawnYawDegrees;
         [SerializeField] private bool readLocalInput = true;
+        [SerializeField] private bool allowRKeyReset = true;
 
         private readonly RaycastHit[] _rayHits = new RaycastHit[12];
         private Collider[] _selfColliders;
@@ -153,7 +154,7 @@ namespace IronFrontier.Presentation
             {
                 for (int i = 0; i < _wheelSpinRadians.Length; i++) _wheelSpinRadians[i] = 0f;
             }
-            if (aimCamera != null) aimCamera.ResetView(spawnYawDegrees, 0f);
+            if (aimCamera != null) aimCamera.ResetView(spawnYawDegrees, aimCamera.UseAimPointConvergence ? -1.0f : 0f);
             if (audioRig != null) audioRig.ResetEventTracking();
             if (vfxRig != null) vfxRig.ClearAll();
             SyncPresentation(0f, immediate: true, alpha: 1f);
@@ -296,7 +297,7 @@ namespace IronFrontier.Presentation
                 {
                     SetHandlingPreset((AbramsHandlingPreset)(((int)_activePreset + 1) % 3));
                 }
-                if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+                if (allowRKeyReset && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
                 {
                     ResetToSpawn();
                     return;
@@ -305,8 +306,13 @@ namespace IronFrontier.Presentation
                 Vector2 move = inputReader != null ? inputReader.Move : Vector2.zero;
                 bool spaceBrake = Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
                 bool hasAim = aimCamera != null;
-                float aimYaw = hasAim ? aimCamera.DesiredAimYawDeg : 0f;
-                float aimPitch = hasAim ? aimCamera.DesiredAimPitchDeg : 0f;
+                float aimYaw = 0f;
+                float aimPitch = 0f;
+                if (hasAim)
+                {
+                    Transform pivotRef = BarrelPivot != null ? BarrelPivot : (TurretPivot != null ? TurretPivot : transform);
+                    aimCamera.ResolveTurretAimAngles(pivotRef.position, out aimYaw, out aimPitch);
+                }
                 _commandSequence++;
                 _authority.SubmitCommand(new TrackedAimDriveCommand(_commandSequence, move.y, move.x, spaceBrake, hasAim, aimYaw, aimPitch));
             }

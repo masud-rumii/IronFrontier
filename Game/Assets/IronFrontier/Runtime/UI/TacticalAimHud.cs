@@ -12,7 +12,8 @@ namespace IronFrontier.UI
         TacticalCurvedA = 0,
         MinimalMilitaryB = 1,
         ImmersiveCircularC = 2,
-        LegacyReference = 3
+        LegacyReference = 3,
+        MinimalDynamic = 4
     }
 
     /// <summary>
@@ -38,6 +39,10 @@ namespace IronFrontier.UI
         public static readonly Color ReloadingColor = new Color(0.95f, 0.70f, 0.28f, 0.92f);
         public static readonly Color WarningColor = new Color(0.96f, 0.44f, 0.26f, 0.95f);
         public static readonly Color HitColor = new Color(0.95f, 1.00f, 0.88f, 0.96f);
+        public static readonly Color MinGreenColor = new Color(0.38f, 0.86f, 0.48f, 0.90f);
+        public static readonly Color MinYellowColor = new Color(0.94f, 0.82f, 0.34f, 0.90f);
+        public static readonly Color MinOrangeColor = new Color(0.94f, 0.46f, 0.22f, 0.94f);
+        public static readonly Color MinDotColor = new Color(0.96f, 0.98f, 1.00f, 0.94f);
         private static readonly Color TrackBgColor = new Color(0.05f, 0.07f, 0.09f, 0.42f);
         private static readonly Color OuterRingColor = new Color(0.84f, 0.90f, 0.94f, 0.24f);
         private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.58f);
@@ -54,13 +59,14 @@ namespace IronFrontier.UI
         [SerializeField] private TrackedAimHud legacyHudReference;
         [SerializeField] private GameObject legacyHudCanvasRoot;
         [SerializeField] private GameObject legacyCombatPanelRoot;
-        [SerializeField] private TacticalAimHudStyle activeStyle = TacticalAimHudStyle.MinimalMilitaryB;
+        [SerializeField] private TacticalAimHudStyle activeStyle = TacticalAimHudStyle.MinimalDynamic;
 
         [Header("Reticle Roots")]
         [SerializeField] private RectTransform desiredCenterRoot;
         [SerializeField] private Image crosshairImage;
         [SerializeField] private RectTransform barrelRingRoot;
         [SerializeField] private Image barrelRingImage;
+        [SerializeField] private MinimalReticleRingGraphic minimalRingGraphic;
         [SerializeField] private RectTransform hitMarkerRoot;
         [SerializeField] private Image hitMarkerImage;
 
@@ -75,6 +81,9 @@ namespace IronFrontier.UI
         [Header("Compact Typography")]
         [SerializeField] private Text aimStateLabel;
         [SerializeField] private Text distanceLabel;
+        [SerializeField] private Image distanceLabelBacking;
+        [SerializeField] private Text reloadCountdownLabel;
+        [SerializeField] private Image reloadCountdownBacking;
         [SerializeField] private Image aimStatePill;
         [SerializeField] private Text hitFlashLabel;
         [SerializeField] private Text topBadgeText;
@@ -83,15 +92,22 @@ namespace IronFrontier.UI
 
         private readonly StringBuilder _sb = new StringBuilder(128);
         private Camera _cam;
-        private Texture2D _crossTexA, _crossTexB, _crossTexC, _ringTex, _hitTex;
-        private Sprite _crossSpriteA, _crossSpriteB, _crossSpriteC, _ringSprite, _hitSprite;
+        private Texture2D _crossTexA, _crossTexB, _crossTexC, _ringTex, _hitTex, _dotTex, _pillTex;
+        private Sprite _crossSpriteA, _crossSpriteB, _crossSpriteC, _ringSprite, _hitSprite, _dotSprite, _pillSprite;
+
+        private static readonly Color NumericBackingColor = new Color(0.05f, 0.07f, 0.10f, 0.38f);
+        public const float MinimalReloadOffsetX = -106f;
+        public const float MinimalDistanceOffsetX = 110f;
 
         private float _smoothedAlignFill = 1f;
         private float _smoothedReloadFill = 1f;
+        private float _smoothedMinScale = 1f;
+        private float _smoothedMinAngleDeg;
         private float _hitMarkerTimer;
         private float _lastKnownHitBanner;
         private float _cornerTextTimer;
         private int _lastDisplayedDistanceM = -1;
+        private int _lastDisplayedReloadTenths = -1;
         private bool _initialized;
 
         public TacticalAimHudStyle ActiveStyle => activeStyle;
@@ -100,13 +116,31 @@ namespace IronFrontier.UI
             TacticalAimHudStyle.TacticalCurvedA => "A",
             TacticalAimHudStyle.MinimalMilitaryB => "B",
             TacticalAimHudStyle.ImmersiveCircularC => "C",
+            TacticalAimHudStyle.MinimalDynamic => "MinimalDynamic",
             _ => "Legacy"
         };
         public TrackedReticleVisualStatus CurrentAimStatus { get; private set; }
-        public string CurrentAimLabelText => aimStateLabel != null ? aimStateLabel.text : string.Empty;
+        public string CurrentAimLabelText => aimStateLabel != null && aimStateLabel.gameObject.activeSelf ? aimStateLabel.text : string.Empty;
+        public bool IsAimStateLabelVisible => aimStateLabel != null && aimStateLabel.gameObject.activeSelf;
+        public bool AreCurvedArcsVisible => (leftFillArc != null && leftFillArc.gameObject.activeSelf) || (rightFillArc != null && rightFillArc.gameObject.activeSelf);
         public string CurrentDistanceLabelText => distanceLabel != null && distanceLabel.gameObject.activeSelf ? distanceLabel.text : string.Empty;
         public bool IsDistanceLabelVisible => distanceLabel != null && distanceLabel.gameObject.activeSelf;
+        public bool IsDistanceBackingVisible => distanceLabelBacking != null && distanceLabelBacking.gameObject.activeSelf;
         public RectTransform DistanceLabelRect => distanceLabel != null ? distanceLabel.rectTransform : null;
+        public string CurrentReloadCountdownText => reloadCountdownLabel != null && reloadCountdownLabel.gameObject.activeSelf ? reloadCountdownLabel.text : string.Empty;
+        public bool IsReloadCountdownVisible => reloadCountdownLabel != null && reloadCountdownLabel.gameObject.activeSelf;
+        public bool IsReloadBackingVisible => reloadCountdownBacking != null && reloadCountdownBacking.gameObject.activeSelf;
+        public RectTransform ReloadCountdownRect => reloadCountdownLabel != null ? reloadCountdownLabel.rectTransform : null;
+        public MinimalReticleRingGraphic MinimalRingGraphic => minimalRingGraphic;
+        public bool IsMinimalRingGraphicVisible => minimalRingGraphic != null && minimalRingGraphic.gameObject.activeSelf;
+        public int CurrentMinimalRingDotCount => minimalRingGraphic != null ? minimalRingGraphic.DotCount : 0;
+        public float CurrentMinimalRingProgress01 => minimalRingGraphic != null ? minimalRingGraphic.Progress01 : 0f;
+        public bool CurrentMinimalRingShowsRemainingArc => minimalRingGraphic != null && minimalRingGraphic.ShowRemainingArc;
+        public float CurrentMovingRingRotationDeg => barrelRingRoot != null ? barrelRingRoot.localEulerAngles.z : 0f;
+        public float CurrentMovingRingScale => barrelRingRoot != null ? barrelRingRoot.localScale.x : 1f;
+        public Color CurrentMovingRingColor => activeStyle == TacticalAimHudStyle.MinimalDynamic && minimalRingGraphic != null
+            ? minimalRingGraphic.DotColor
+            : (barrelRingImage != null ? barrelRingImage.color : Color.white);
         public float CurrentLeftArcFill01 => leftFillArc != null ? leftFillArc.Fill01 : 0f;
         public float CurrentRightArcFill01 => rightFillArc != null ? rightFillArc.Fill01 : 0f;
         public float CurrentConvergenceErrorPx { get; private set; }
@@ -139,6 +173,60 @@ namespace IronFrontier.UI
             roundedMeters = Mathf.RoundToInt(distanceM);
             formatted = $"{roundedMeters} m";
             return true;
+        }
+
+        /// <summary>
+        /// Pure numeric reload countdown formatter for MinimalDynamic (e.g. "2.4").
+        /// Hidden when Ready or Disabled so no verbose text appears in normal play.
+        /// </summary>
+        public static bool TryFormatReloadCountdown(ReloadState state, float remainingSec, out int tenths, out string formatted)
+        {
+            tenths = -1;
+            formatted = string.Empty;
+            if (state != ReloadState.Reloading || float.IsNaN(remainingSec) || float.IsInfinity(remainingSec) || remainingSec <= 0.01f)
+            {
+                return false;
+            }
+            tenths = Mathf.Max(1, Mathf.RoundToInt(remainingSec * 10f));
+            formatted = $"{tenths / 10}.{tenths % 10}";
+            return true;
+        }
+
+        /// <summary>
+        /// Pure MinimalDynamic color mapping using restrained green, yellow, and orange tones.
+        /// </summary>
+        public static Color EvaluateMinimalRingColor(TrackedReticleStatusEvaluation eval, ReloadState reloadState)
+        {
+            if (eval.IsObstructed || eval.IsMechanicalLimit || eval.IsOffscreen)
+            {
+                return MinOrangeColor;
+            }
+            if (reloadState == ReloadState.Reloading || eval.Status == TrackedReticleVisualStatus.Aligning)
+            {
+                return MinYellowColor;
+            }
+            return MinGreenColor;
+        }
+
+        /// <summary>
+        /// Pure presentation-only breathing scale for the MinimalDynamic segmented aiming ring.
+        /// Never alters projectile dispersion, hit guarantees, or simulation rules.
+        /// </summary>
+        public static float EvaluateMinimalRingScale(float angularErrorDeg, float speedKmh, bool warning)
+        {
+            float slewFactor = Mathf.Clamp01(Mathf.Max(0f, angularErrorDeg) / 25f);
+            float moveFactor = Mathf.Clamp01(Mathf.Abs(speedKmh) / 45f);
+            float extra = slewFactor * 0.24f + moveFactor * 0.14f + (warning ? 0.08f : 0f);
+            return Mathf.Clamp(1.0f + extra, 1.0f, 1.38f);
+        }
+
+        /// <summary>
+        /// Non-color visual distinction for obstructed/limited states in MinimalDynamic:
+        /// rotates the segmented ring 45 deg into a diagonal diamond orientation.
+        /// </summary>
+        public static float EvaluateMinimalRingRotationDeg(TrackedReticleStatusEvaluation eval)
+        {
+            return (eval.IsObstructed || eval.IsMechanicalLimit || eval.IsOffscreen) ? 45f : 0f;
         }
 
         /// <summary>
@@ -237,8 +325,15 @@ namespace IronFrontier.UI
 
         public void CycleStyle()
         {
-            int next = ((int)activeStyle + 1) % 4;
-            SetStyle((TacticalAimHudStyle)next);
+            TacticalAimHudStyle next = activeStyle switch
+            {
+                TacticalAimHudStyle.MinimalDynamic => TacticalAimHudStyle.MinimalMilitaryB,
+                TacticalAimHudStyle.MinimalMilitaryB => TacticalAimHudStyle.TacticalCurvedA,
+                TacticalAimHudStyle.TacticalCurvedA => TacticalAimHudStyle.ImmersiveCircularC,
+                TacticalAimHudStyle.ImmersiveCircularC => TacticalAimHudStyle.LegacyReference,
+                _ => TacticalAimHudStyle.MinimalDynamic
+            };
+            SetStyle(next);
         }
 
         private void Awake()
@@ -264,7 +359,8 @@ namespace IronFrontier.UI
                     if (args[i] == "-ironfrontier-hud-style")
                     {
                         string v = args[i + 1].Trim().ToUpperInvariant();
-                        if (v == "A") activeStyle = TacticalAimHudStyle.TacticalCurvedA;
+                        if (v == "MINIMALDYNAMIC" || v == "D") activeStyle = TacticalAimHudStyle.MinimalDynamic;
+                        else if (v == "A") activeStyle = TacticalAimHudStyle.TacticalCurvedA;
                         else if (v == "B") activeStyle = TacticalAimHudStyle.MinimalMilitaryB;
                         else if (v == "C") activeStyle = TacticalAimHudStyle.ImmersiveCircularC;
                         else if (v == "LEGACY") activeStyle = TacticalAimHudStyle.LegacyReference;
@@ -284,6 +380,8 @@ namespace IronFrontier.UI
             DestroySpriteAndTex(ref _crossSpriteC, ref _crossTexC);
             DestroySpriteAndTex(ref _ringSprite, ref _ringTex);
             DestroySpriteAndTex(ref _hitSprite, ref _hitTex);
+            DestroySpriteAndTex(ref _dotSprite, ref _dotTex);
+            DestroySpriteAndTex(ref _pillSprite, ref _pillTex);
         }
 
         private static void DestroySpriteAndTex(ref Sprite s, ref Texture2D t)
@@ -300,8 +398,12 @@ namespace IronFrontier.UI
             _crossSpriteC = BuildCrosshairSprite(out _crossTexC, 128, tickLen: 24f, gap: 10f, stroke: 2.0f, centerDot: 2.6f, stadia: true);
             _ringSprite = BuildBarrelRingSprite(out _ringTex, 96);
             _hitSprite = BuildHitMarkerSprite(out _hitTex, 96);
+            _dotSprite = BuildCenterDotSprite(out _dotTex, 32);
+            _pillSprite = BuildRoundedPillSprite(out _pillTex, 64, 32);
 
             if (barrelRingImage != null) { barrelRingImage.sprite = _ringSprite; barrelRingImage.preserveAspect = true; }
+            if (distanceLabelBacking != null) { distanceLabelBacking.sprite = _pillSprite; distanceLabelBacking.type = Image.Type.Sliced; distanceLabelBacking.color = NumericBackingColor; }
+            if (reloadCountdownBacking != null) { reloadCountdownBacking.sprite = _pillSprite; reloadCountdownBacking.type = Image.Type.Sliced; reloadCountdownBacking.color = NumericBackingColor; }
             if (hitMarkerImage != null) { hitMarkerImage.sprite = _hitSprite; hitMarkerImage.preserveAspect = true; }
             if (hitMarkerRoot != null) hitMarkerRoot.gameObject.SetActive(false);
             if (hitFlashLabel != null) hitFlashLabel.gameObject.SetActive(false);
@@ -324,7 +426,109 @@ namespace IronFrontier.UI
                 if (hitMarkerRoot != null) hitMarkerRoot.gameObject.SetActive(false);
                 if (hitFlashLabel != null) hitFlashLabel.gameObject.SetActive(false);
                 if (distanceLabel != null) distanceLabel.gameObject.SetActive(false);
+                if (distanceLabelBacking != null) distanceLabelBacking.gameObject.SetActive(false);
+                if (reloadCountdownLabel != null) reloadCountdownLabel.gameObject.SetActive(false);
+                if (reloadCountdownBacking != null) reloadCountdownBacking.gameObject.SetActive(false);
+                if (minimalRingGraphic != null) minimalRingGraphic.gameObject.SetActive(false);
                 return;
+            }
+
+            bool isMinimalDynamic = activeStyle == TacticalAimHudStyle.MinimalDynamic;
+            if (leftTrackArc != null) leftTrackArc.gameObject.SetActive(!isMinimalDynamic);
+            if (leftFillArc != null) leftFillArc.gameObject.SetActive(!isMinimalDynamic);
+            if (rightTrackArc != null) rightTrackArc.gameObject.SetActive(!isMinimalDynamic);
+            if (rightFillArc != null) rightFillArc.gameObject.SetActive(!isMinimalDynamic);
+            if (aimStateLabel != null) aimStateLabel.gameObject.SetActive(!isMinimalDynamic);
+            if (barrelRingImage != null) barrelRingImage.enabled = !isMinimalDynamic;
+            if (minimalRingGraphic != null) minimalRingGraphic.gameObject.SetActive(isMinimalDynamic);
+
+            if (isMinimalDynamic)
+            {
+                if (outerRingTop != null) outerRingTop.gameObject.SetActive(false);
+                if (outerRingBottom != null) outerRingBottom.gameObject.SetActive(false);
+                if (aimStatePill != null) aimStatePill.gameObject.SetActive(false);
+                if (hitFlashLabel != null) hitFlashLabel.gameObject.SetActive(false);
+
+                if (crosshairImage != null)
+                {
+                    crosshairImage.sprite = _dotSprite;
+                    crosshairImage.preserveAspect = true;
+                    crosshairImage.rectTransform.sizeDelta = new Vector2(10f, 10f);
+                    crosshairImage.color = MinDotColor;
+                }
+                if (minimalRingGraphic != null)
+                {
+                    minimalRingGraphic.SetGeometry(24.5f, 1.40f, MinimalReticleRingGraphic.DefaultDotCount);
+                }
+                if (barrelRingRoot != null)
+                {
+                    barrelRingRoot.sizeDelta = new Vector2(60f, 60f);
+                    barrelRingRoot.localScale = Vector3.one;
+                    barrelRingRoot.localRotation = Quaternion.identity;
+                }
+                if (distanceLabelBacking != null)
+                {
+                    distanceLabelBacking.rectTransform.anchoredPosition = new Vector2(MinimalDistanceOffsetX, 0f);
+                    distanceLabelBacking.rectTransform.sizeDelta = new Vector2(58f, 22f);
+                    distanceLabelBacking.color = NumericBackingColor;
+                }
+                if (distanceLabel != null)
+                {
+                    distanceLabel.fontSize = 13;
+                    distanceLabel.alignment = TextAnchor.MiddleCenter;
+                    distanceLabel.color = new Color(0.95f, 0.97f, 0.99f, 0.92f);
+                    distanceLabel.rectTransform.anchoredPosition = new Vector2(MinimalDistanceOffsetX, 0f);
+                    distanceLabel.rectTransform.sizeDelta = new Vector2(58f, 22f);
+                }
+                if (reloadCountdownBacking != null)
+                {
+                    reloadCountdownBacking.rectTransform.anchoredPosition = new Vector2(MinimalReloadOffsetX, 0f);
+                    reloadCountdownBacking.rectTransform.sizeDelta = new Vector2(48f, 22f);
+                    reloadCountdownBacking.color = NumericBackingColor;
+                }
+                if (reloadCountdownLabel != null)
+                {
+                    reloadCountdownLabel.fontSize = 13;
+                    reloadCountdownLabel.alignment = TextAnchor.MiddleCenter;
+                    reloadCountdownLabel.color = MinYellowColor;
+                    reloadCountdownLabel.rectTransform.anchoredPosition = new Vector2(MinimalReloadOffsetX, 0f);
+                    reloadCountdownLabel.rectTransform.sizeDelta = new Vector2(48f, 22f);
+                }
+                _lastDisplayedDistanceM = -1;
+                _lastDisplayedReloadTenths = -1;
+                _smoothedMinScale = 1f;
+                _smoothedMinAngleDeg = 0f;
+                return;
+            }
+
+            // Classic curved HUD styles (A / B / C)
+            if (barrelRingImage != null)
+            {
+                barrelRingImage.enabled = true;
+                barrelRingImage.sprite = _ringSprite;
+                barrelRingImage.preserveAspect = true;
+            }
+            if (barrelRingRoot != null)
+            {
+                barrelRingRoot.localScale = Vector3.one;
+                barrelRingRoot.localRotation = Quaternion.identity;
+            }
+            if (reloadCountdownLabel != null && reloadCountdownLabel.gameObject.activeSelf)
+            {
+                reloadCountdownLabel.gameObject.SetActive(false);
+            }
+            if (reloadCountdownBacking != null && reloadCountdownBacking.gameObject.activeSelf)
+            {
+                reloadCountdownBacking.gameObject.SetActive(false);
+            }
+            if (distanceLabelBacking != null && distanceLabelBacking.gameObject.activeSelf)
+            {
+                distanceLabelBacking.gameObject.SetActive(false);
+            }
+            if (distanceLabel != null)
+            {
+                distanceLabel.alignment = TextAnchor.MiddleCenter;
+                distanceLabel.rectTransform.sizeDelta = new Vector2(96f, 22f);
             }
 
             float radius;
@@ -396,9 +600,9 @@ namespace IronFrontier.UI
             if (distanceLabel != null)
             {
                 bool showDistanceSlot = activeStyle == TacticalAimHudStyle.MinimalMilitaryB;
-                distanceLabel.fontSize = 13;
-                distanceLabel.color = new Color(0.93f, 0.96f, 0.98f, 0.85f);
-                distanceLabel.rectTransform.anchoredPosition = new Vector2(0f, 62f);
+                distanceLabel.fontSize = 14;
+                distanceLabel.color = new Color(0.96f, 0.98f, 1.00f, 0.94f);
+                distanceLabel.rectTransform.anchoredPosition = new Vector2(0f, 68f);
                 if (!showDistanceSlot && distanceLabel.gameObject.activeSelf)
                 {
                     distanceLabel.gameObject.SetActive(false);
@@ -503,38 +707,73 @@ namespace IronFrontier.UI
             CurrentAimStatus = eval.Status;
 
             // Color semantics: calm tactical tones, zero neon
-            Color alignColor = eval.Status == TrackedReticleVisualStatus.Warning
-                ? WarningColor
-                : (eval.Status == TrackedReticleVisualStatus.DirectionAligned ? ReadyColor : AligningColor);
-            Color reloadColor = !combat.IsValid || combat.ReloadState == ReloadState.Ready
-                ? (eval.IsObstructed ? WarningColor : ReadyColor)
-                : (combat.ReloadState == ReloadState.Reloading ? ReloadingColor : WarningColor);
+            bool isMinimalDynamic = activeStyle == TacticalAimHudStyle.MinimalDynamic;
+            ReloadState reloadState = combat.IsValid ? combat.ReloadState : ReloadState.Ready;
+            float reloadRemSec = combat.IsValid ? combat.ReloadRemainingSeconds : 0f;
 
-            float targetAlign = EvaluateAlignmentFill01(snap.Turret.AngularErrorDeg);
-            float targetReload = combat.IsValid ? Mathf.Clamp01(combat.ReloadProgress01) : 1f;
             float smooth = forceText ? 1f : (1f - Mathf.Exp(-14f * Mathf.Max(0.001f, dt)));
-            _smoothedAlignFill = Mathf.Lerp(_smoothedAlignFill, targetAlign, smooth);
-            _smoothedReloadFill = Mathf.Lerp(_smoothedReloadFill, targetReload, smooth);
 
-            if (leftFillArc != null)
+            if (isMinimalDynamic)
             {
-                leftFillArc.SetFill(_smoothedAlignFill);
-                leftFillArc.color = alignColor;
+                bool warn = eval.IsObstructed || eval.IsMechanicalLimit || eval.IsOffscreen;
+                bool isReloading = combat.IsValid && reloadState == ReloadState.Reloading;
+                float reloadProg = isReloading ? Mathf.Clamp01(combat.ReloadProgress01) : 1f;
+                Color minCol = EvaluateMinimalRingColor(eval, reloadState);
+                float targetScale = EvaluateMinimalRingScale(snap.Turret.AngularErrorDeg, snap.Vehicle.SpeedKmh, warn);
+                float targetAngle = EvaluateMinimalRingRotationDeg(eval);
+                _smoothedMinScale = Mathf.Lerp(_smoothedMinScale, targetScale, smooth);
+                _smoothedMinAngleDeg = Mathf.LerpAngle(_smoothedMinAngleDeg, targetAngle, smooth);
+
+                if (minimalRingGraphic != null)
+                {
+                    minimalRingGraphic.SetState(
+                        reloadProg,
+                        minCol,
+                        MinimalReticleRingGraphic.DefaultRemainingArcColor,
+                        newShowRemainingArc: isReloading,
+                        newShowInnerTicks: true);
+                }
+                if (barrelRingRoot != null)
+                {
+                    barrelRingRoot.localScale = new Vector3(_smoothedMinScale, _smoothedMinScale, 1f);
+                    barrelRingRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedMinAngleDeg);
+                }
+                if (crosshairImage != null) crosshairImage.color = MinDotColor;
             }
-            if (rightFillArc != null)
+            else
             {
-                rightFillArc.SetFill(_smoothedReloadFill);
-                rightFillArc.color = reloadColor;
-            }
-            if (barrelRingImage != null)
-            {
-                barrelRingImage.color = alignColor;
-            }
-            if (crosshairImage != null)
-            {
-                crosshairImage.color = eval.Status == TrackedReticleVisualStatus.Warning
-                    ? Color.Lerp(AligningColor, WarningColor, 0.35f)
-                    : AligningColor;
+                Color alignColor = eval.Status == TrackedReticleVisualStatus.Warning
+                    ? WarningColor
+                    : (eval.Status == TrackedReticleVisualStatus.DirectionAligned ? ReadyColor : AligningColor);
+                Color reloadColor = !combat.IsValid || reloadState == ReloadState.Ready
+                    ? (eval.IsObstructed ? WarningColor : ReadyColor)
+                    : (reloadState == ReloadState.Reloading ? ReloadingColor : WarningColor);
+
+                float targetAlign = EvaluateAlignmentFill01(snap.Turret.AngularErrorDeg);
+                float targetReload = combat.IsValid ? Mathf.Clamp01(combat.ReloadProgress01) : 1f;
+                _smoothedAlignFill = Mathf.Lerp(_smoothedAlignFill, targetAlign, smooth);
+                _smoothedReloadFill = Mathf.Lerp(_smoothedReloadFill, targetReload, smooth);
+
+                if (leftFillArc != null)
+                {
+                    leftFillArc.SetFill(_smoothedAlignFill);
+                    leftFillArc.color = alignColor;
+                }
+                if (rightFillArc != null)
+                {
+                    rightFillArc.SetFill(_smoothedReloadFill);
+                    rightFillArc.color = reloadColor;
+                }
+                if (barrelRingImage != null)
+                {
+                    barrelRingImage.color = alignColor;
+                }
+                if (crosshairImage != null)
+                {
+                    crosshairImage.color = eval.Status == TrackedReticleVisualStatus.Warning
+                        ? Color.Lerp(AligningColor, WarningColor, 0.35f)
+                        : AligningColor;
+                }
             }
 
             // Detect new target hits cleanly without event wiring leaks
@@ -572,7 +811,8 @@ namespace IronFrontier.UI
 
             if (hitFlashLabel != null && combatController != null)
             {
-                bool showHit = combatController.LastHitBannerRemaining > (0.85f - HitLabelDurationSec) &&
+                bool showHit = !isMinimalDynamic &&
+                               combatController.LastHitBannerRemaining > (0.85f - HitLabelDurationSec) &&
                                combatController.LastHitKind == CombatHitKind.TrainingTarget;
                 if (hitFlashLabel.gameObject.activeSelf != showHit) hitFlashLabel.gameObject.SetActive(showHit);
                 if (showHit)
@@ -581,18 +821,26 @@ namespace IronFrontier.UI
                 }
             }
 
-            if (aimStateLabel != null)
+            if (aimStateLabel != null && !isMinimalDynamic)
             {
+                FireRejectReason liveReject = combatController != null && combatController.LastRejectFeedbackRemaining > 0f
+                    ? combat.LastFireRejectReason
+                    : FireRejectReason.None;
                 string stateStr = EvaluateCompactStateText(
                     activeStyle,
                     eval,
-                    combat.IsValid ? combat.ReloadState : ReloadState.Ready,
-                    combat.IsValid ? combat.ReloadRemainingSeconds : 0f,
-                    combat.IsValid ? combat.LastFireRejectReason : FireRejectReason.None);
+                    reloadState,
+                    reloadRemSec,
+                    liveReject);
                 aimStateLabel.text = stateStr;
                 aimStateLabel.color = eval.Status == TrackedReticleVisualStatus.Warning
                     ? WarningColor
-                    : (combat.IsValid && combat.ReloadState == ReloadState.Reloading ? ReloadingColor : ReadyColor);
+                    : (combat.IsValid && reloadState == ReloadState.Reloading ? ReloadingColor : ReadyColor);
+            }
+
+            if (reloadCountdownLabel != null)
+            {
+                UpdateReloadCountdownLabel(reloadState, reloadRemSec);
             }
 
             if (distanceLabel != null)
@@ -608,11 +856,43 @@ namespace IronFrontier.UI
             }
         }
 
+        private void UpdateReloadCountdownLabel(ReloadState state, float remainingSec)
+        {
+            if (activeStyle != TacticalAimHudStyle.MinimalDynamic)
+            {
+                if (reloadCountdownLabel.gameObject.activeSelf) reloadCountdownLabel.gameObject.SetActive(false);
+                if (reloadCountdownBacking != null && reloadCountdownBacking.gameObject.activeSelf) reloadCountdownBacking.gameObject.SetActive(false);
+                _lastDisplayedReloadTenths = -1;
+                return;
+            }
+
+            if (state != ReloadState.Reloading || float.IsNaN(remainingSec) || float.IsInfinity(remainingSec) || remainingSec <= 0.01f)
+            {
+                if (reloadCountdownLabel.gameObject.activeSelf) reloadCountdownLabel.gameObject.SetActive(false);
+                if (reloadCountdownBacking != null && reloadCountdownBacking.gameObject.activeSelf) reloadCountdownBacking.gameObject.SetActive(false);
+                _lastDisplayedReloadTenths = -1;
+                return;
+            }
+
+            int tenths = Mathf.Max(1, Mathf.RoundToInt(remainingSec * 10f));
+            if (!reloadCountdownLabel.gameObject.activeSelf) reloadCountdownLabel.gameObject.SetActive(true);
+            if (reloadCountdownBacking != null && !reloadCountdownBacking.gameObject.activeSelf) reloadCountdownBacking.gameObject.SetActive(true);
+            if (tenths != _lastDisplayedReloadTenths)
+            {
+                _lastDisplayedReloadTenths = tenths;
+                _sb.Clear();
+                _sb.Append(tenths / 10).Append('.').Append(tenths % 10);
+                reloadCountdownLabel.text = _sb.ToString();
+            }
+        }
+
         private void UpdateDistanceLabel()
         {
-            if (activeStyle != TacticalAimHudStyle.MinimalMilitaryB || aimCamera == null)
+            bool isMin = activeStyle == TacticalAimHudStyle.MinimalDynamic;
+            if ((activeStyle != TacticalAimHudStyle.MinimalMilitaryB && !isMin) || aimCamera == null)
             {
                 if (distanceLabel.gameObject.activeSelf) distanceLabel.gameObject.SetActive(false);
+                if (distanceLabelBacking != null && distanceLabelBacking.gameObject.activeSelf) distanceLabelBacking.gameObject.SetActive(false);
                 _lastDisplayedDistanceM = -1;
                 return;
             }
@@ -630,12 +910,17 @@ namespace IronFrontier.UI
             if (!hasHit || float.IsNaN(distM) || float.IsInfinity(distM) || distM < 0.5f || distM > 999f)
             {
                 if (distanceLabel.gameObject.activeSelf) distanceLabel.gameObject.SetActive(false);
+                if (distanceLabelBacking != null && distanceLabelBacking.gameObject.activeSelf) distanceLabelBacking.gameObject.SetActive(false);
                 _lastDisplayedDistanceM = -1;
                 return;
             }
 
             int rounded = Mathf.RoundToInt(distM);
             if (!distanceLabel.gameObject.activeSelf) distanceLabel.gameObject.SetActive(true);
+            if (distanceLabelBacking != null)
+            {
+                if (distanceLabelBacking.gameObject.activeSelf != isMin) distanceLabelBacking.gameObject.SetActive(isMin);
+            }
             if (rounded != _lastDisplayedDistanceM)
             {
                 _lastDisplayedDistanceM = rounded;
@@ -663,9 +948,16 @@ namespace IronFrontier.UI
             if (bottomLeftText != null)
             {
                 _sb.Clear();
-                _sb.Append(snap.Vehicle.SpeedKmh.ToString("F0")).Append(" km/h  ·  ")
-                   .Append(vehicleAdapter.ActiveHandlingPresetLabel)
-                   .Append("\nWASD · LMB Fire · Shift View · RMB Look · F5 Reset · Esc");
+                if (activeStyle == TacticalAimHudStyle.MinimalDynamic)
+                {
+                    _sb.Append(snap.Vehicle.SpeedKmh.ToString("F0")).Append(" km/h");
+                }
+                else
+                {
+                    _sb.Append(snap.Vehicle.SpeedKmh.ToString("F0")).Append(" km/h  ·  ")
+                       .Append(vehicleAdapter.ActiveHandlingPresetLabel)
+                       .Append("\nWASD · LMB Fire · Shift View · RMB Look · F5 Reset · Esc");
+                }
                 bottomLeftText.text = _sb.ToString();
             }
 
@@ -813,6 +1105,64 @@ namespace IronFrontier.UI
             tex.SetPixels32(px);
             tex.Apply(false, makeNoLongerReadable: true);
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildCenterDotSprite(out Texture2D tex, int size)
+        {
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float half = (size - 1) * 0.5f;
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - half;
+                    float dy = y - half;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float core = Mathf.Clamp01(4.8f - d + 0.7f);
+                    float shadow = Mathf.Clamp01(7.8f - d + 0.8f);
+                    px[y * size + x] = BlendCoreShadow(core, shadow);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, makeNoLongerReadable: true);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite BuildRoundedPillSprite(out Texture2D tex, int width, int height)
+        {
+            tex = new Texture2D(width, height, TextureFormat.RGBA32, mipChain: false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            var px = new Color32[width * height];
+            float rx = (width - 2) * 0.5f;
+            float ry = (height - 2) * 0.5f;
+            float corner = 7f;
+            float innerW = rx - corner;
+            float innerH = ry - corner;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float dx = Mathf.Abs(x - (width - 1) * 0.5f) - innerW;
+                    float dy = Mathf.Abs(y - (height - 1) * 0.5f) - innerH;
+                    float ox = Mathf.Max(dx, 0f);
+                    float oy = Mathf.Max(dy, 0f);
+                    float dist = Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(dx, dy), 0f) - corner;
+                    float alpha = Mathf.Clamp01(0.75f - dist);
+                    byte a = (byte)Mathf.RoundToInt(alpha * 255f);
+                    px[y * width + x] = new Color32(255, 255, 255, a);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, makeNoLongerReadable: true);
+            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(8, 8, 8, 8));
         }
 
         private static float SegmentMask(float along, float across, float start, float end, float halfWidth)

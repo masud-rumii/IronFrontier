@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1dda30930c80f4df38bda3cc196126b1, type: 3}
   m_Name: ReleaseStartupConfig
   m_EditorClassIdentifier: IronFrontier.Runtime.Core::IronFrontier.Core.ReleaseStartupConfig
-  releaseVersion: 0.18
+  releaseVersion: 0.18.4
   defaultGameplayScene: CombatTest
   defaultWindowWidth: 1920
   defaultWindowHeight: 1080

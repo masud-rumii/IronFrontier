@@ -342,5 +342,73 @@ namespace IronFrontier.Tests.EditMode
             Assert.IsFalse(IronFrontier.UI.TacticalAimHud.TryFormatDistanceLabel(true, float.PositiveInfinity, out _, out _));
             Assert.IsFalse(IronFrontier.UI.TacticalAimHud.TryFormatDistanceLabel(true, 1200f, out _, out _));
         }
+
+        [Test]
+        public void MinimalDynamic_ReloadCountdownColorScaleAndNonColorCue()
+        {
+            // Numeric countdown formatter (compact "2.4", hidden when Ready/Disabled/zero).
+            Assert.IsTrue(IronFrontier.UI.TacticalAimHud.TryFormatReloadCountdown(ReloadState.Reloading, 2.38f, out int t24, out string f24));
+            Assert.AreEqual(24, t24);
+            Assert.AreEqual("2.4", f24);
+            Assert.IsFalse(IronFrontier.UI.TacticalAimHud.TryFormatReloadCountdown(ReloadState.Ready, 0f, out _, out _));
+            Assert.IsFalse(IronFrontier.UI.TacticalAimHud.TryFormatReloadCountdown(ReloadState.Disabled, 1.5f, out _, out _));
+            Assert.IsFalse(IronFrontier.UI.TacticalAimHud.TryFormatReloadCountdown(ReloadState.Reloading, 0f, out _, out _));
+
+            // Restrained green / yellow / orange state colors + non-color 45 deg rotation cue.
+            var aligned = new TurretAimState(0f, 0f, 0f, 0f, 0f, true, false, false, true);
+            var aligning = new TurretAimState(10f, 0f, 0f, 0f, 10f, false, false, false, true);
+            var evalOk = IronFrontier.UI.TrackedAimHud.EvaluateReticleStatus(in aligned, false, false);
+            var evalSlew = IronFrontier.UI.TrackedAimHud.EvaluateReticleStatus(in aligning, false, false);
+            var evalObs = IronFrontier.UI.TrackedAimHud.EvaluateReticleStatus(in aligned, true, false);
+
+            Assert.AreEqual(IronFrontier.UI.TacticalAimHud.MinGreenColor, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingColor(evalOk, ReloadState.Ready));
+            Assert.AreEqual(IronFrontier.UI.TacticalAimHud.MinYellowColor, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingColor(evalOk, ReloadState.Reloading));
+            Assert.AreEqual(IronFrontier.UI.TacticalAimHud.MinYellowColor, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingColor(evalSlew, ReloadState.Ready));
+            Assert.AreEqual(IronFrontier.UI.TacticalAimHud.MinOrangeColor, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingColor(evalObs, ReloadState.Ready));
+
+            Assert.AreEqual(0f, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingRotationDeg(evalOk), 0.001f);
+            Assert.AreEqual(45f, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingRotationDeg(evalObs), 0.001f);
+
+            // Presentation-only breathing scale expands during slew / movement / warning.
+            Assert.AreEqual(1.0f, IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingScale(0f, 0f, false), 0.001f);
+            Assert.Greater(IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingScale(15f, 30f, false), 1.15f);
+            Assert.Greater(IronFrontier.UI.TacticalAimHud.EvaluateMinimalRingScale(0f, 0f, true), 1.05f);
+        }
+
+        [Test]
+        public void MinimalReticleRing_ProgressiveDotsAndRemainingArcMath()
+        {
+            // Dot count stays within requested 36-48 range and defaults to 40.
+            Assert.GreaterOrEqual(IronFrontier.UI.MinimalReticleRingGraphic.DefaultDotCount, 36);
+            Assert.LessOrEqual(IronFrontier.UI.MinimalReticleRingGraphic.DefaultDotCount, 48);
+
+            // Start of reload: 0 lit dots, full remaining arc.
+            IronFrontier.UI.MinimalReticleRingGraphic.EvaluateReloadSegments(0f, 40, true, out int d0, out float a0, out float rem0);
+            Assert.AreEqual(0, d0);
+            Assert.AreEqual(0f, a0, 0.001f);
+            Assert.AreEqual(1f, rem0, 0.001f);
+
+            // Early reload (20%): 8 illuminated dots, 80% remaining arc.
+            IronFrontier.UI.MinimalReticleRingGraphic.EvaluateReloadSegments(0.20f, 40, true, out int d20, out float a20, out float rem20);
+            Assert.AreEqual(8, d20);
+            Assert.AreEqual(0f, a20, 0.001f);
+            Assert.AreEqual(0.80f, rem20, 0.001f);
+
+            // Mid reload (51.25%): 20 full dots, smooth 0.50 frontier alpha, 48.75% remaining arc.
+            IronFrontier.UI.MinimalReticleRingGraphic.EvaluateReloadSegments(0.5125f, 40, true, out int dMid, out float aMid, out float remMid);
+            Assert.AreEqual(20, dMid);
+            Assert.AreEqual(0.50f, aMid, 0.001f);
+            Assert.AreEqual(0.4875f, remMid, 0.001f);
+
+            // Ready state: all 40 dots lit, zero remaining arc.
+            IronFrontier.UI.MinimalReticleRingGraphic.EvaluateReloadSegments(1f, 40, false, out int dReady, out float aReady, out float remReady);
+            Assert.AreEqual(40, dReady);
+            Assert.AreEqual(0f, aReady, 0.001f);
+            Assert.AreEqual(0f, remReady, 0.001f);
+
+            // Wider symmetric spacing matches v0.18.4 layout target.
+            Assert.LessOrEqual(IronFrontier.UI.TacticalAimHud.MinimalReloadOffsetX, -90f);
+            Assert.GreaterOrEqual(IronFrontier.UI.TacticalAimHud.MinimalDistanceOffsetX, 90f);
+        }
     }
 }

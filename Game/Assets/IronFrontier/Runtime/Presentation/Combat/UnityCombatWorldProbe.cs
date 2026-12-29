@@ -26,7 +26,18 @@ namespace IronFrontier.Presentation
 
         public bool CheckBarrelClearance(Vector3 trunnionPos, Vector3 muzzlePos, ulong ownerId, out CombatWorldHit hit)
         {
-            return SweepInternal(trunnionPos, muzzlePos, out hit);
+            if (!SweepInternal(trunnionPos, muzzlePos, out hit))
+            {
+                return false;
+            }
+            // Point-blank valid practice targets must remain engageable (resolved cleanly at contact).
+            // Genuine walls, obstacles, vehicles, and terrain still block barrel clearance.
+            if (hit.HitKind == CombatHitKind.TrainingTarget)
+            {
+                hit = CombatWorldHit.None;
+                return false;
+            }
+            return true;
         }
 
         public bool SweepSegment(Vector3 start, Vector3 end, ulong ownerId, out CombatWorldHit hit)

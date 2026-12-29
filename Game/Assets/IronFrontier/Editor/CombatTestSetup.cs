@@ -110,7 +110,9 @@ namespace IronFrontier.Editor
                 changed |= SetFloatIfChanged(camSo, "gunnerLocalHeight", 1.18f);
                 changed |= SetFloatIfChanged(camSo, "gunnerLocalForward", 1.65f);
                 changed |= SetBoolIfChanged(camSo, "useAimPointConvergence", true);
-                changed |= SetFloatIfChanged(camSo, "minConvergenceDistanceM", 8.0f);
+                // Keep aim-point convergence active down to close quarters (1.2 m from BarrelPivot)
+                // so the elevated third-person camera never snaps back to parallel rays at 2-8 m.
+                changed |= SetFloatIfChanged(camSo, "minConvergenceDistanceM", 1.2f);
                 changed |= SetFloatIfChanged(camSo, "defaultAimPitchDeg", -1.0f);
                 camSo.ApplyModifiedPropertiesWithoutUndo();
             }
@@ -442,9 +444,9 @@ namespace IronFrontier.Editor
                     eso.FindProperty("legacyHudCanvasRoot").objectReferenceValue = legacyAimCanvas;
                     eso.FindProperty("legacyCombatPanelRoot").objectReferenceValue = legacyCombatCanvas;
                     var styleProp = eso.FindProperty("activeStyle");
-                    if (styleProp != null && styleProp.enumValueIndex != (int)TacticalAimHudStyle.MinimalMilitaryB)
+                    if (styleProp != null && styleProp.enumValueIndex != (int)TacticalAimHudStyle.MinimalDynamic)
                     {
-                        styleProp.enumValueIndex = (int)TacticalAimHudStyle.MinimalMilitaryB;
+                        styleProp.enumValueIndex = (int)TacticalAimHudStyle.MinimalDynamic;
                         changed = true;
                     }
                     eso.ApplyModifiedPropertiesWithoutUndo();
@@ -472,9 +474,10 @@ namespace IronFrontier.Editor
                     if (distExisting == null)
                     {
                         Font existingFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                        Text distTxtExisting = CreateHudText(centerExisting.GetComponent<RectTransform>(), "DistanceLabel", existingFont, 13, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(96f, 20f));
-                        distTxtExisting.color = new Color(0.93f, 0.96f, 0.98f, 0.85f);
-                        distTxtExisting.rectTransform.anchoredPosition = new Vector2(0f, 62f);
+                        Text distTxtExisting = CreateHudText(centerExisting.GetComponent<RectTransform>(), "DistanceLabel", existingFont, 14, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(96f, 22f));
+                        distTxtExisting.color = new Color(0.96f, 0.98f, 1.00f, 0.94f);
+                        distTxtExisting.rectTransform.anchoredPosition = new Vector2(0f, 68f);
+                        ApplyDistanceOutline(distTxtExisting.gameObject, ref changed);
                         distTxtExisting.gameObject.SetActive(false);
                         var dso = new SerializedObject(existing);
                         dso.FindProperty("distanceLabel").objectReferenceValue = distTxtExisting;
@@ -486,12 +489,83 @@ namespace IronFrontier.Editor
                         var dso = new SerializedObject(existing);
                         var dp = dso.FindProperty("distanceLabel");
                         var txtComp = distExisting.GetComponent<Text>();
+                        if (txtComp != null)
+                        {
+                            if (txtComp.fontSize != 14) { txtComp.fontSize = 14; changed = true; }
+                            var targetCol = new Color(0.96f, 0.98f, 1.00f, 0.94f);
+                            if (txtComp.color != targetCol) { txtComp.color = targetCol; changed = true; }
+                            if ((txtComp.rectTransform.anchoredPosition - new Vector2(0f, 68f)).sqrMagnitude > 0.01f)
+                            {
+                                txtComp.rectTransform.anchoredPosition = new Vector2(0f, 68f);
+                                changed = true;
+                            }
+                            ApplyDistanceOutline(txtComp.gameObject, ref changed);
+                        }
                         if (dp != null && dp.objectReferenceValue != txtComp)
                         {
                             dp.objectReferenceValue = txtComp;
                             dso.ApplyModifiedPropertiesWithoutUndo();
                             changed = true;
                         }
+                    }
+
+                    Transform reloadExisting = centerExisting.Find("ReloadCountdownLabel");
+                    if (reloadExisting == null)
+                    {
+                        Font existingFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                        Text reloadTxt = CreateHudText(centerExisting.GetComponent<RectTransform>(), "ReloadCountdownLabel", existingFont, 13, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(48f, 22f));
+                        reloadTxt.color = TacticalAimHud.MinYellowColor;
+                        reloadTxt.rectTransform.anchoredPosition = new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f);
+                        ApplyDistanceOutline(reloadTxt.gameObject, ref changed);
+                        reloadTxt.gameObject.SetActive(false);
+                        var rso = new SerializedObject(existing);
+                        rso.FindProperty("reloadCountdownLabel").objectReferenceValue = reloadTxt;
+                        rso.ApplyModifiedPropertiesWithoutUndo();
+                        reloadExisting = reloadTxt.transform;
+                        changed = true;
+                    }
+                    else
+                    {
+                        var rso = new SerializedObject(existing);
+                        var rp = rso.FindProperty("reloadCountdownLabel");
+                        var rComp = reloadExisting.GetComponent<Text>();
+                        if (rp != null && rp.objectReferenceValue != rComp)
+                        {
+                            rp.objectReferenceValue = rComp;
+                            rso.ApplyModifiedPropertiesWithoutUndo();
+                            changed = true;
+                        }
+                    }
+
+                    // Ensure translucent numeric backing pills sit immediately BEHIND their corresponding labels.
+                    Image distBacking = EnsureNumericBacking(centerExisting.GetComponent<RectTransform>(), "DistanceLabelBacking", centerExisting.Find("DistanceLabel"), new Vector2(TacticalAimHud.MinimalDistanceOffsetX, 0f), new Vector2(58f, 22f), ref changed);
+                    Image reloadBacking = EnsureNumericBacking(centerExisting.GetComponent<RectTransform>(), "ReloadCountdownBacking", reloadExisting, new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f), new Vector2(48f, 22f), ref changed);
+                    var bso = new SerializedObject(existing);
+                    if (bso.FindProperty("distanceLabelBacking").objectReferenceValue != distBacking)
+                    {
+                        bso.FindProperty("distanceLabelBacking").objectReferenceValue = distBacking;
+                        changed = true;
+                    }
+                    if (bso.FindProperty("reloadCountdownBacking").objectReferenceValue != reloadBacking)
+                    {
+                        bso.FindProperty("reloadCountdownBacking").objectReferenceValue = reloadBacking;
+                        changed = true;
+                    }
+                    bso.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                // Ensure vector-sharp MinimalReticleRingGraphic under BarrelRingRoot
+                Transform barrelExisting = canvasGo.transform.Find("BarrelRingRoot");
+                if (barrelExisting != null && existing != null)
+                {
+                    MinimalReticleRingGraphic minRing = EnsureMinimalRingChild(barrelExisting.GetComponent<RectTransform>(), ref changed);
+                    var mso = new SerializedObject(existing);
+                    var mp = mso.FindProperty("minimalRingGraphic");
+                    if (mp != null && mp.objectReferenceValue != minRing)
+                    {
+                        mp.objectReferenceValue = minRing;
+                        mso.ApplyModifiedPropertiesWithoutUndo();
+                        changed = true;
                     }
                 }
                 return;
@@ -563,11 +637,21 @@ namespace IronFrontier.Editor
             var stateTxt = CreateHudText(centerRt, "AimStateLabel", font, 14, TextAnchor.MiddleCenter, FontStyle.Bold, new Vector2(220f, 24f));
             stateTxt.rectTransform.anchoredPosition = new Vector2(0f, -102f);
 
-            // Compact unobtrusive range label above central reticle (HUD B)
-            var distTxt = CreateHudText(centerRt, "DistanceLabel", font, 13, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(96f, 20f));
-            distTxt.color = new Color(0.93f, 0.96f, 0.98f, 0.85f);
-            distTxt.rectTransform.anchoredPosition = new Vector2(0f, 62f);
+            // Compact unobtrusive range label above central reticle (HUD B) / right of dot (MinimalDynamic)
+            var distBackingNew = CreateNumericBacking(centerRt, "DistanceLabelBacking", new Vector2(TacticalAimHud.MinimalDistanceOffsetX, 0f), new Vector2(58f, 22f));
+            var distTxt = CreateHudText(centerRt, "DistanceLabel", font, 14, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(96f, 22f));
+            distTxt.color = new Color(0.96f, 0.98f, 1.00f, 0.94f);
+            distTxt.rectTransform.anchoredPosition = new Vector2(0f, 68f);
+            ApplyDistanceOutline(distTxt.gameObject, ref changed);
             distTxt.gameObject.SetActive(false);
+
+            // Compact numeric reload countdown left of center dot (MinimalDynamic)
+            var reloadBackingNew = CreateNumericBacking(centerRt, "ReloadCountdownBacking", new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f), new Vector2(48f, 22f));
+            var reloadTxtNew = CreateHudText(centerRt, "ReloadCountdownLabel", font, 13, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(48f, 22f));
+            reloadTxtNew.color = TacticalAimHud.MinYellowColor;
+            reloadTxtNew.rectTransform.anchoredPosition = new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f);
+            ApplyDistanceOutline(reloadTxtNew.gameObject, ref changed);
+            reloadTxtNew.gameObject.SetActive(false);
 
             // Actual-barrel hollow ring directly under canvas (positioned in screen pixels)
             var barrelGo = new GameObject("BarrelRingRoot", typeof(RectTransform), typeof(Image));
@@ -578,7 +662,8 @@ namespace IronFrontier.Editor
             barrelRt.anchorMin = new Vector2(0.5f, 0.5f);
             barrelRt.anchorMax = new Vector2(0.5f, 0.5f);
             barrelRt.pivot = new Vector2(0.5f, 0.5f);
-            barrelRt.sizeDelta = new Vector2(28f, 28f);
+            barrelRt.sizeDelta = new Vector2(60f, 60f);
+            var minRingNew = EnsureMinimalRingChild(barrelRt, ref changed);
 
             // Crisp top-center HIT flash label
             var hitFlashTxt = CreateHudText(canvasGo.GetComponent<RectTransform>(), "HitFlashLabel", font, 20, TextAnchor.MiddleCenter, FontStyle.Bold, new Vector2(240f, 30f));
@@ -619,11 +704,12 @@ namespace IronFrontier.Editor
             so.FindProperty("legacyHudReference").objectReferenceValue = legacyAimHud;
             so.FindProperty("legacyHudCanvasRoot").objectReferenceValue = legacyAimCanvas;
             so.FindProperty("legacyCombatPanelRoot").objectReferenceValue = legacyCombatCanvas;
-            so.FindProperty("activeStyle").enumValueIndex = (int)TacticalAimHudStyle.MinimalMilitaryB;
+            so.FindProperty("activeStyle").enumValueIndex = (int)TacticalAimHudStyle.MinimalDynamic;
             so.FindProperty("desiredCenterRoot").objectReferenceValue = centerRt;
             so.FindProperty("crosshairImage").objectReferenceValue = crossImg;
             so.FindProperty("barrelRingRoot").objectReferenceValue = barrelRt;
             so.FindProperty("barrelRingImage").objectReferenceValue = barrelImg;
+            so.FindProperty("minimalRingGraphic").objectReferenceValue = minRingNew;
             so.FindProperty("hitMarkerRoot").objectReferenceValue = hitImg.rectTransform;
             so.FindProperty("hitMarkerImage").objectReferenceValue = hitImg;
             so.FindProperty("leftTrackArc").objectReferenceValue = leftTrack;
@@ -634,6 +720,9 @@ namespace IronFrontier.Editor
             so.FindProperty("outerRingBottom").objectReferenceValue = outerBot;
             so.FindProperty("aimStateLabel").objectReferenceValue = stateTxt;
             so.FindProperty("distanceLabel").objectReferenceValue = distTxt;
+            so.FindProperty("distanceLabelBacking").objectReferenceValue = distBackingNew;
+            so.FindProperty("reloadCountdownLabel").objectReferenceValue = reloadTxtNew;
+            so.FindProperty("reloadCountdownBacking").objectReferenceValue = reloadBackingNew;
             so.FindProperty("aimStatePill").objectReferenceValue = pillImg;
             so.FindProperty("hitFlashLabel").objectReferenceValue = hitFlashTxt;
             so.FindProperty("topBadgeText").objectReferenceValue = topBadge;
@@ -641,6 +730,86 @@ namespace IronFrontier.Editor
             so.FindProperty("bottomRightText").objectReferenceValue = botRight;
             so.ApplyModifiedPropertiesWithoutUndo();
             changed = true;
+        }
+
+        private static MinimalReticleRingGraphic EnsureMinimalRingChild(RectTransform parent, ref bool changed)
+        {
+            Transform existing = parent.Find("MinimalReticleRing");
+            if (existing != null)
+            {
+                var comp = existing.GetComponent<MinimalReticleRingGraphic>();
+                if (comp != null) return comp;
+                comp = existing.gameObject.AddComponent<MinimalReticleRingGraphic>();
+                comp.raycastTarget = false;
+                changed = true;
+                return comp;
+            }
+            var go = new GameObject("MinimalReticleRing", typeof(RectTransform), typeof(CanvasRenderer), typeof(MinimalReticleRingGraphic));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(60f, 60f);
+            var ring = go.GetComponent<MinimalReticleRingGraphic>();
+            ring.raycastTarget = false;
+            changed = true;
+            return ring;
+        }
+
+        private static Image CreateNumericBacking(RectTransform parent, string name, Vector2 anchoredPos, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.color = new Color(0.05f, 0.07f, 0.10f, 0.38f);
+            img.raycastTarget = false;
+            img.rectTransform.anchoredPosition = anchoredPos;
+            img.rectTransform.sizeDelta = size;
+            go.SetActive(false);
+            return img;
+        }
+
+        private static Image EnsureNumericBacking(RectTransform parent, string name, Transform beforeLabel, Vector2 anchoredPos, Vector2 size, ref bool changed)
+        {
+            Transform existing = parent.Find(name);
+            Image img;
+            if (existing == null)
+            {
+                img = CreateNumericBacking(parent, name, anchoredPos, size);
+                changed = true;
+            }
+            else
+            {
+                img = existing.GetComponent<Image>();
+                if (img == null)
+                {
+                    img = existing.gameObject.AddComponent<Image>();
+                    img.raycastTarget = false;
+                    changed = true;
+                }
+                if ((img.rectTransform.anchoredPosition - anchoredPos).sqrMagnitude > 0.01f)
+                {
+                    img.rectTransform.anchoredPosition = anchoredPos;
+                    changed = true;
+                }
+                if ((img.rectTransform.sizeDelta - size).sqrMagnitude > 0.01f)
+                {
+                    img.rectTransform.sizeDelta = size;
+                    changed = true;
+                }
+            }
+            if (beforeLabel != null)
+            {
+                int targetIdx = beforeLabel.GetSiblingIndex();
+                if (img.transform.GetSiblingIndex() > targetIdx)
+                {
+                    img.transform.SetSiblingIndex(targetIdx);
+                    changed = true;
+                }
+            }
+            return img;
         }
 
         private static TacticalArcGraphic CreateArcChild(RectTransform parent, string name)
@@ -656,6 +825,20 @@ namespace IronFrontier.Editor
             var arc = go.GetComponent<TacticalArcGraphic>();
             arc.raycastTarget = false;
             return arc;
+        }
+
+        private static void ApplyDistanceOutline(GameObject go, ref bool changed)
+        {
+            var outline = go.GetComponent<Outline>();
+            if (outline == null)
+            {
+                outline = go.AddComponent<Outline>();
+                changed = true;
+            }
+            var oc = new Color(0f, 0f, 0f, 0.72f);
+            var od = new Vector2(1.0f, -1.0f);
+            if (outline.effectColor != oc) { outline.effectColor = oc; changed = true; }
+            if (outline.effectDistance != od) { outline.effectDistance = od; changed = true; }
         }
 
         private static Text CreateHudText(RectTransform parent, string name, Font font, int fontSize, TextAnchor anchor, FontStyle style, Vector2 size)

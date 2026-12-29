@@ -125,9 +125,15 @@ namespace IronFrontier.Networking
         };
         [SerializeField] private float[] spawnYawDegrees = { 0f, 0f, 0f };
         [SerializeField] private float snapshotPublishRateHz = 30f;
+        [SerializeField] private bool useDynamicVehicleContact = true;
+        [SerializeField] private VehicleContactProfile contactProfile = new VehicleContactProfile();
 
         private readonly List<TrackedNetworkVehicleAuthority> _vehicles = new List<TrackedNetworkVehicleAuthority>(4);
         private readonly List<VehicleFootprint> _sharedFootprints = new List<VehicleFootprint>(4);
+        private readonly List<VehicleContactEntry> _contactEntries = new List<VehicleContactEntry>(10);
+        private VehicleContactResult _lastContactResult;
+        public VehicleContactResult LastContactResult => _lastContactResult;
+        public VehicleContactProfile ContactProfile => contactProfile;
         private readonly float[] _frameSamples = new float[65536];
         private readonly Stopwatch _simWatch = new Stopwatch();
         private readonly Stopwatch _presWatch = new Stopwatch();
@@ -505,12 +511,35 @@ namespace IronFrontier.Networking
 
             long g0 = GC.GetAllocatedBytesForCurrentThread();
             _simWatch.Restart();
+            bool useContact = useDynamicVehicleContact && contactProfile != null && contactProfile.enabled && _vehicles.Count >= 2;
             for (int i = 0; i < _vehicles.Count; i++)
             {
                 TrackedNetworkVehicleAuthority v = _vehicles[i];
                 if (v == null || !v.IsSpawned) continue;
-                v.StepServerTick(fixedDt, _sharedFootprints);
+                TrackedVehicleSimulator vSim = v.AuthoritativeVehicleSimulator;
+                if (vSim != null) vSim.DeferDynamicVelocityStop = useContact;
+                v.StepServerTick(fixedDt, _sharedFootprints, publishImmediately: !useContact);
                 _sharedFootprints[i] = v.GetAuthoritativeFootprint();
+            }
+
+            if (useContact)
+            {
+                _contactEntries.Clear();
+                for (int i = 0; i < _vehicles.Count; i++)
+                {
+                    TrackedNetworkVehicleAuthority v = _vehicles[i];
+                    if (v == null || !v.IsSpawned) continue;
+                    TrackedVehicleSimulator vSim = v.AuthoritativeVehicleSimulator;
+                    if (vSim == null) continue;
+                    _contactEntries.Add(new VehicleContactEntry(v.NetworkObjectId, vSim, v.IsServerCombatLockout));
+                }
+                VehicleContactResolver.ResolveAll(_contactEntries, contactProfile, out _lastContactResult);
+                for (int i = 0; i < _vehicles.Count; i++)
+                {
+                    TrackedNetworkVehicleAuthority v = _vehicles[i];
+                    if (v == null || !v.IsSpawned) continue;
+                    v.FinalizeAndPublishServerTick();
+                }
             }
             _simWatch.Stop();
 

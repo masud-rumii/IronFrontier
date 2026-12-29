@@ -89,6 +89,14 @@ namespace IronFrontier.Simulation
 
         public TrackedVehicleProfile Profile => _profile;
         public VehicleSimulationConfig FootprintConfig => _footprintConfig;
+        public ITrackedEnvironmentProbe EnvironmentProbe => _probe;
+        /// <summary>
+        /// When true, dynamic vehicle-to-vehicle contacts preserve approach velocity through Step()
+        /// so VehicleContactResolver can exchange momentum post-step before velocity damping.
+        /// Defaults to false so legacy non-contact-resolver callers remain unchanged.
+        /// </summary>
+        public bool DeferDynamicVelocityStop { get; set; }
+        public bool HasPendingDynamicContactImpulse { get; private set; }
         public uint Tick => _tick;
         public Vector3 Position => _position;
         public float YawDegrees => _yawDegrees;
@@ -297,6 +305,62 @@ namespace IronFrontier.Simulation
             _forwardSpeedMps = forwardMps;
             _lateralSpeedMps = lateralMps;
             _verticalVelocityMps = verticalMps;
+        }
+
+        public Vector3 GetWorldHorizontalVelocity()
+        {
+            Quaternion yawRot = Quaternion.Euler(0f, _yawDegrees, 0f);
+            Vector3 w = yawRot * new Vector3(_lateralSpeedMps, 0f, _forwardSpeedMps);
+            w.y = 0f;
+            return w;
+        }
+
+        public void ApplyContactVelocityImpulse(Vector3 worldVelocityDeltaXZ, float yawRateDeltaRad)
+        {
+            Quaternion invYaw = Quaternion.Inverse(Quaternion.Euler(0f, _yawDegrees, 0f));
+            Vector3 localDelta = invYaw * new Vector3(worldVelocityDeltaXZ.x, 0f, worldVelocityDeltaXZ.z);
+            _forwardSpeedMps = Mathf.Clamp(_forwardSpeedMps + localDelta.z, -_profile.maxReverseSpeedMps * 1.15f, _profile.maxForwardSpeedMps * 1.15f);
+            _lateralSpeedMps = Mathf.Clamp(_lateralSpeedMps + localDelta.x, -6.0f, 6.0f);
+            float maxYawRad = _profile.maxTurnRateDegPerSec * Mathf.Deg2Rad;
+            _yawRateRad = Mathf.Clamp(_yawRateRad + yawRateDeltaRad, -maxYawRad, maxYawRad);
+            float hs = _profile.trackSpacingM * 0.5f;
+            _leftTrackSpeedMps = _forwardSpeedMps + _yawRateRad * hs;
+            _rightTrackSpeedMps = _forwardSpeedMps - _yawRateRad * hs;
+            HasPendingDynamicContactImpulse = true;
+            UpdateMechanicalEnergy();
+        }
+
+        public void ApplyContactTranslation(float worldDeltaX, float worldDeltaY, float worldDeltaZ, bool hitStaticObstacle)
+        {
+            _position.x += worldDeltaX;
+            _position.y += worldDeltaY;
+            _position.z += worldDeltaZ;
+            _blockedThisTick = true;
+            if (hitStaticObstacle)
+            {
+                // Avoid marking a wall-pinned pose as clean recovery baseline.
+                HasPendingDynamicContactImpulse = true;
+            }
+        }
+
+        public void RemoveVelocityAlongNormal(Vector3 worldNormal)
+        {
+            if (worldNormal.sqrMagnitude < 0.0001f) return;
+            Vector3 n = new Vector3(worldNormal.x, 0f, worldNormal.z).normalized;
+            Vector3 w = GetWorldHorizontalVelocity();
+            float into = Vector3.Dot(w, n);
+            if (into < 0f)
+            {
+                w -= n * into;
+                Vector3 local = Quaternion.Inverse(Quaternion.Euler(0f, _yawDegrees, 0f)) * w;
+                _forwardSpeedMps = local.z;
+                _lateralSpeedMps = local.x;
+            }
+        }
+
+        public void ClearPendingDynamicContactFlag()
+        {
+            HasPendingDynamicContactImpulse = false;
         }
 
         public TrackedVehicleStateSnapshot Step(in TrackedVehicleCommand rawCommand, float fixedDeltaTime)
@@ -792,7 +856,7 @@ namespace IronFrontier.Simulation
                         if (into < 0f) worldVel -= moveRes.StaticBlockingNormal * into;
                     }
 
-                    if (moveRes.BlockedByDynamic && moveRes.DynamicBlockingNormal.sqrMagnitude > 0.0001f)
+                    if (moveRes.BlockedByDynamic && !DeferDynamicVelocityStop && moveRes.DynamicBlockingNormal.sqrMagnitude > 0.0001f)
                     {
                         float into = Vector3.Dot(worldVel, moveRes.DynamicBlockingNormal);
                         if (into < 0f) worldVel -= moveRes.DynamicBlockingNormal * into;

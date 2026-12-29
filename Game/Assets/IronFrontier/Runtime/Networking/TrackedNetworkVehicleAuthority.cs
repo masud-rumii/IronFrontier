@@ -375,6 +375,11 @@ namespace IronFrontier.Networking
         /// </summary>
         public void StepServerTick(float fixedDeltaTime, IReadOnlyList<VehicleFootprint> sharedFootprints)
         {
+            StepServerTick(fixedDeltaTime, sharedFootprints, publishImmediately: true);
+        }
+
+        public void StepServerTick(float fixedDeltaTime, IReadOnlyList<VehicleFootprint> sharedFootprints, bool publishImmediately)
+        {
             if (!IsServer || _simulator == null) return;
 
             double now = Time.realtimeSinceStartupAsDouble;
@@ -389,14 +394,30 @@ namespace IronFrontier.Networking
             _lastAuthTickTime = now;
             ServerTicksExecuted++;
 
+            if (publishImmediately)
+            {
+                FinalizeAndPublishServerTick();
+            }
+        }
+
+        public void FinalizeAndPublishServerTick()
+        {
+            if (!IsServer || _simulator == null) return;
+            bool forcePublish = _simulator.Vehicle.HasPendingDynamicContactImpulse;
+            if (forcePublish) _simulator.Vehicle.ClearPendingDynamicContactFlag();
+            _currAuthState = _simulator.CurrentState;
+
             int publishInterval = Mathf.Max(1, Mathf.RoundToInt(60f / Mathf.Clamp(snapshotPublishRateHz, 10f, 60f)));
             _tickPublishCounter++;
-            if (_tickPublishCounter >= publishInterval)
+            if (forcePublish || _tickPublishCounter >= publishInterval)
             {
                 _tickPublishCounter = 0;
                 PublishSnapshotNow();
             }
         }
+
+        public TrackedVehicleSimulator AuthoritativeVehicleSimulator => _simulator != null ? _simulator.Vehicle : null;
+        public bool IsServerCombatLockout => _serverCombatLockout;
 
         private void PublishSnapshotNow()
         {

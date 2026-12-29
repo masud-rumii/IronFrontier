@@ -459,7 +459,7 @@ namespace IronFrontier.Editor
             p.surfaceDefaultLoop = p.surfaceDryEarthLoop;
             p.surfaceConcreteLoop = LoadClip("abrams_surface_concrete_loop.wav");
             p.surfaceGrassLoop = LoadClip("abrams_surface_grass_loop.wav");
-            p.startupVolume = 0.36f;
+            p.startupVolume = 0.18f;
             p.shutdownVolume = 0.72f;
             p.previewDuckFadeOutSeconds = 0.18f;
             p.previewResumeFadeInSeconds = 0.65f;

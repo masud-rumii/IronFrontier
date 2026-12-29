@@ -271,8 +271,9 @@ namespace IronFrontier.Presentation
             }
 
             float baseVol = targetState == EnginePreviewState.Startup ? audioProfile.startupVolume : audioProfile.shutdownVolume;
+            float engineBusScale = targetState == EnginePreviewState.Startup ? audioProfile.engineBusGain : 1f;
             float distScale = _isLocal ? 1f : audioProfile.remoteGainScale;
-            float vol = Mathf.Clamp01(baseVol) * GetBusFactor(BusType.Engine) * _rigGainMultiplier * distScale;
+            float vol = Mathf.Clamp01(baseVol) * engineBusScale * GetBusFactor(BusType.Engine) * _rigGainMultiplier * distScale;
 
             PlayOneShotOn(_enginePreviewSrc, clip, vol, 1f);
             _previewState = targetState;
@@ -395,7 +396,8 @@ namespace IronFrontier.Presentation
                 if (_enginePreviewSrc != null && _enginePreviewSrc.isPlaying)
                 {
                     float baseVol = _previewState == EnginePreviewState.Startup ? audioProfile.startupVolume : audioProfile.shutdownVolume;
-                    _enginePreviewSrc.volume = Mathf.Clamp01(baseVol) * GetBusFactor(BusType.Engine) * _rigGainMultiplier * distScale;
+                    float engineBusScale = _previewState == EnginePreviewState.Startup ? audioProfile.engineBusGain : 1f;
+                    _enginePreviewSrc.volume = Mathf.Clamp01(baseVol) * engineBusScale * GetBusFactor(BusType.Engine) * _rigGainMultiplier * distScale;
                 }
 
                 if (_previewState == EnginePreviewState.Startup)

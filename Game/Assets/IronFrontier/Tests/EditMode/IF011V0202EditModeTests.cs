@@ -78,7 +78,7 @@ namespace IronFrontier.Tests.EditMode
         public void AudioProfile_StartupVolumeReducedRoughly6DbWithoutChangingShutdown()
         {
             var profile = ScriptableObject.CreateInstance<TrackedVehicleAudioProfile>();
-            Assert.AreEqual(0.36f, profile.startupVolume, 0.001f);
+            Assert.AreEqual(0.18f, profile.startupVolume, 0.001f);
             Assert.Greater(profile.shutdownVolume, 0.50f, "Shutdown volume must remain preserved.");
             Object.DestroyImmediate(profile);
         }

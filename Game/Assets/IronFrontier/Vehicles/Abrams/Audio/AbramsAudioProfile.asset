@@ -65,7 +65,7 @@ MonoBehaviour:
   defaultSurfaceVolume: 0.48
   surfaceFadeSeconds: 0.22
   impactBusGain: 0.82
-  startupVolume: 0.36
+  startupVolume: 0.18
   shutdownVolume: 0.72
   previewDuckFadeOutSeconds: 0.18
   previewResumeFadeInSeconds: 0.65

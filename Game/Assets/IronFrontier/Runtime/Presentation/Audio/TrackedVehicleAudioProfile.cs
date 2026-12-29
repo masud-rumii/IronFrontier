@@ -77,7 +77,7 @@ namespace IronFrontier.Presentation
 
         [Header("Event-Gated One-Shots")]
         [Range(0f, 1f)] public float impactBusGain = 0.82f;
-        [Range(0f, 1f)] public float startupVolume = 0.36f;
+        [Range(0f, 1f)] public float startupVolume = 0.18f;
         [Range(0f, 1f)] public float shutdownVolume = 0.72f;
         public float previewDuckFadeOutSeconds = 0.18f;
         public float previewResumeFadeInSeconds = 0.65f;

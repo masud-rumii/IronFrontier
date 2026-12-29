@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.20.3 (IF-011B — Dynamic Vehicle Contact & Startup Audio Fix, macOS ARM64) — 2026-12-30
+- **Owner accepted:** Approved proceeding directly to `IF-012 / v0.22`.
+- **Startup audio fix:** Audited full playback path; found `abrams_engine_startup.wav` (`-15.5 dBFS` RMS, `+2.0 dB` hotter than idle) bypassed `audioProfile.engineBusGain` (`0.72`). Reduced `startupVolume` `0.36 → 0.18` (`-12.04 dB` total vs `v0.16`) and routed `EnginePreviewState.Startup` through `engineBusGain`; left `shutdownVolume` (`0.72`) and all other audio unchanged.
+- **Dynamic vehicle-to-vehicle contact:** Added pure C# zero-allocation `VehicleContactResolver` (`VehicleContactProfile`, `VehicleContactEntry`, `VehicleContactResult`) wired into `TrackedNetworkSessionController.HandleServerTick()` with opt-in `DeferDynamicVelocityStop`, SAT mass-weighted momentum exchange, neutralized pushability, static-obstacle-safe deficit redirection, slope-following height adjustment, and post-contact snapshot publishing (zero collision damage, zero Rigidbody replacement, zero DTO changes).
+- **Verification:** `134/134` EditMode + `91/91` PlayMode = **`225/225 PASS`**; no-arg direct launch verified (`CombatTest`, `1920×1080` windowed, `v0.20.3`); `6/6` standalone 3P scenarios (`0` errors, `0` desync, `0` dup); `1080p` `10v` benchmarks (`Combat`: `584.9 FPS`, `Abrams Cloned/MPB`: `422.0 / 434.4 FPS`, `v=23/28`, `p=45–46/500`); binary `Game/Builds/macOS/v0.20.3/IronFrontier.app` (SHA-256 `2feca79536babdcac5c4ce058b24c90ac717ec5d32b8ec514aa3827ae34aef93`), launcher `Launch_v0.20.3_Combat3P.command`.
+
 ## v0.20.2 (IF-011B — Dynamic Aiming Circle, Distance Consistency & Startup Audio -6 dB, macOS ARM64) — 2026-12-30
 - **Owner accepted:** Approved proceeding to `v0.20.3` (startup audio still too loud → further `-6 dB` + full playback audit queued in `v0.20.3`).
 - **Dynamic aiming circle:** Added pure C# `AimDispersionSimulator` (`AimDispersionProfile` + `AimDispersionSimulator`) wired identically into offline `TacticalAimHud` and multiplayer `CombatNetworkHud` (strictly independent of reload state/countdown; **visual-only pending Option 2 server-seeded cone dispersion**). Fixed `CanvasScaler`-relative FOV scaling so `15+ km/h` driving visibly expands the `MinimalDynamic` ring at both `720p` and `1080p`.

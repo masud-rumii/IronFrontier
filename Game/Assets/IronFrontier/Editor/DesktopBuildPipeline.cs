@@ -17,11 +17,11 @@ namespace IronFrontier.Editor
     public static class DesktopBuildPipeline
     {
         private const string MacOutputRelativePath = "Builds/macOS/IronFrontier.app";
-        private const string MacVersionedOutputRelativePath = "Builds/macOS/v0.18/IronFrontier.app";
+        private const string MacVersionedOutputRelativePath = "Builds/macOS/v0.18.4/IronFrontier.app";
         public const string ReleaseStartupConfigAssetPath = "Assets/IronFrontier/Resources/ReleaseStartupConfig.asset";
         public const string DefaultGameplayScene = "CombatTest";
-        public const string AppVersion = "0.18";
-        public const string MacBuildNumber = "18";
+        public const string AppVersion = "0.18.4";
+        public const string MacBuildNumber = "22";
         private const string WindowsOutputRelativePath = "Builds/Windows64/IronFrontier.exe";
         private const int DefaultWindowWidth = 1920;
         private const int DefaultWindowHeight = 1080;
@@ -94,7 +94,7 @@ namespace IronFrontier.Editor
             LogBuildResult("Windows x64 Mono (Development)", outputPath, report);
         }
 
-        [MenuItem("IronFrontier/Build/Build macOS v0.18 (Versioned Clean ARM64 Dev)")]
+        [MenuItem("IronFrontier/Build/Build macOS v0.18.4 (Versioned Clean ARM64 Dev)")]
         public static void BuildMacOSVersioned()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
@@ -133,7 +133,7 @@ namespace IronFrontier.Editor
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
-            LogBuildResult("macOS v0.18 ARM64 Mono Metal (Clean Versioned Dev)", outputPath, report);
+            LogBuildResult("macOS v0.18.4 ARM64 Mono Metal (Clean Versioned Dev)", outputPath, report);
         }
 
         public static void EnsureAndValidateReleaseStartupConfig(string[] enabledScenes = null)

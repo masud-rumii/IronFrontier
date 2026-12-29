@@ -57,6 +57,7 @@ namespace IronFrontier.Presentation
         private List<VehicleFootprint> _dynamicOthers;
         private ulong _selfId = 1;
         private AbramsHandlingPreset _activePreset = AbramsHandlingPreset.AgileC;
+        private System.Func<Collider, bool> _nonObstructingTargetFilter;
 #if !UNITY_EDITOR
         private string _cliCapturePath;
         private float _cliQuitAfterSec = -1f;
@@ -87,6 +88,19 @@ namespace IronFrontier.Presentation
         public bool BarrelObstructed { get; private set; }
         public float BarrelObstructionDistanceM { get; private set; }
         public Vector3 ActualBarrelAimWorldPoint { get; private set; }
+
+        /// <summary>
+        /// Registers an optional zero-alloc predicate identifying valid shootable targets
+        /// that should not trigger the close-range environmental obstruction warning (&lt; 25 m).
+        /// </summary>
+        public void SetNonObstructingTargetFilter(System.Func<Collider, bool> filter)
+        {
+            _nonObstructingTargetFilter = filter;
+            if (_simulator != null)
+            {
+                UpdateBarrelObstructionRay();
+            }
+        }
 
         public void BindVisualRigAndProfiles(
             TrackedVehicleVisualRig rig,
@@ -461,6 +475,7 @@ namespace IronFrontier.Presentation
             const float maxRange = 220f;
             float bestDist = maxRange;
             bool hit = false;
+            Collider bestCollider = null;
 
             int count = Physics.RaycastNonAlloc(origin, dir, _rayHits, maxRange, barrelRayMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
@@ -470,12 +485,17 @@ namespace IronFrontier.Presentation
                 if (h.distance < bestDist)
                 {
                     bestDist = h.distance;
+                    bestCollider = h.collider;
                     hit = true;
                 }
             }
 
+            bool isValidTarget = bestCollider != null && _nonObstructingTargetFilter != null && _nonObstructingTargetFilter(bestCollider);
+            bool isTerrainGround = bestCollider != null && bestCollider.gameObject.layer == 8;
             BarrelObstructionDistanceM = bestDist;
-            BarrelObstructed = hit && bestDist < 25f;
+            // Flat ground road beyond the muzzle must not trigger false BLOCKED during close-range aiming;
+            // physical barrel-into-terrain intersection remains enforced by CheckBarrelClearance.
+            BarrelObstructed = hit && bestDist < 25f && !isValidTarget && (!isTerrainGround || _nonObstructingTargetFilter == null);
             ActualBarrelAimWorldPoint = origin + dir * bestDist;
         }
 

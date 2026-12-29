@@ -161,11 +161,11 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 0.18
+  bundleVersion: 0.18.4
   preloadedAssets:
   - {fileID: 11400000, guid: 2872b8b7e119b4e569ce0d399dd3dd38, type: 2}
   - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  - {fileID: 11400000, guid: 7bd078d2286be4c37b2b8acb815a8566, type: 2}
+  - {fileID: 11400000, guid: 7e531d678f9ae47eb858653c95bb66e5, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   xboxOneDisableKinectGpuReservation: 1
@@ -189,7 +189,7 @@ PlayerSettings:
     Standalone: com.Unity-Technologies.URP-Blank
     iPhone: com.Unity-Technologies.URP-Blank
   buildNumber:
-    Standalone: 18
+    Standalone: 22
     VisionOS: 0
     iPhone: 0
     tvOS: 0

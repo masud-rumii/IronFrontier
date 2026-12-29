@@ -127,7 +127,7 @@ namespace IronFrontier.Tests.EditMode
             var profile = ScriptableObject.CreateInstance<TrackedVehicleAudioProfile>();
             try
             {
-                Assert.That(profile.startupVolume, Is.GreaterThanOrEqualTo(0.65f).And.LessThanOrEqualTo(1.0f));
+                Assert.That(profile.startupVolume, Is.GreaterThanOrEqualTo(0.30f).And.LessThanOrEqualTo(0.45f));
                 Assert.That(profile.shutdownVolume, Is.GreaterThanOrEqualTo(0.65f).And.LessThanOrEqualTo(1.0f));
                 Assert.That(profile.previewDuckFadeOutSeconds, Is.GreaterThan(0.05f).And.LessThanOrEqualTo(0.5f));
                 Assert.That(profile.previewResumeFadeInSeconds, Is.GreaterThan(0.1f).And.LessThanOrEqualTo(1.5f));

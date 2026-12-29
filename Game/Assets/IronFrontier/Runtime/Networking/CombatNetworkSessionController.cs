@@ -94,6 +94,7 @@ namespace IronFrontier.Networking
 
         private ProjectileSimulator _serverProjectileSim;
         private ProjectileSimulator _clientCosmeticProjectileSim;
+        private float _clientCosmeticAccum;
         private UnityCombatWorldProbe _serverWorldProbe;
         private UnityCombatWorldProbe _clientWorldProbe;
         private bool _interactiveFramePacingActive;
@@ -578,6 +579,7 @@ namespace IronFrontier.Networking
             ArenaResetCount++;
             _serverProjectileSim?.Reset();
             _clientCosmeticProjectileSim?.Reset();
+            _clientCosmeticAccum = 0f;
             _cosmeticProjByServerKey.Clear();
             visualPool?.ClearAll();
             _stepHitEvents.Clear();
@@ -752,6 +754,7 @@ namespace IronFrontier.Networking
             LastClientHitShowTimer = 0f;
             LastClientHitEntityId = 0;
             _clientCosmeticProjectileSim?.Reset();
+            _clientCosmeticAccum = 0f;
             visualPool?.ClearAll();
             for (int i = 0; i < _vehicles.Count; i++)
             {
@@ -797,24 +800,33 @@ namespace IronFrontier.Networking
             if (LastClientHitShowTimer > 0f) LastClientHitShowTimer = Mathf.Max(0f, LastClientHitShowTimer - dt);
             if (_clientCosmeticProjectileSim != null && visualPool != null)
             {
-                // Use local geometry probe solely to stop cosmetic tracers from visually piercing
-                // tanks/targets/obstacles while authoritative hit RPC is in flight (zero damage authority).
-                _stepHitEvents.Clear();
-                _clientCosmeticProjectileSim.Step(Mathf.Min(dt, 0.05f), _clientWorldProbe, _stepHitEvents);
-                if (_stepHitEvents.Count > 0 && _cosmeticProjByServerKey.Count > 0)
+                // Fixed 60 Hz accumulator matches server HandleServerTick() Euler integration
+                // to eliminate long-distance variable-dt drift between visible tracer and server hit.
+                // Local geometry probe stops visual piercing only (zero damage authority).
+                const float fixedDt = 1f / 60f;
+                _clientCosmeticAccum += Mathf.Min(dt, 0.05f);
+                int substeps = 0;
+                while (_clientCosmeticAccum >= fixedDt && substeps < 4)
                 {
-                    _tempRemoveKeys.Clear();
-                    for (int h = 0; h < _stepHitEvents.Count; h++)
+                    _clientCosmeticAccum -= fixedDt;
+                    substeps++;
+                    _stepHitEvents.Clear();
+                    _clientCosmeticProjectileSim.Step(fixedDt, _clientWorldProbe, _stepHitEvents);
+                    if (_stepHitEvents.Count > 0 && _cosmeticProjByServerKey.Count > 0)
                     {
-                        uint localId = _stepHitEvents[h].ProjectileId;
-                        foreach (var kv in _cosmeticProjByServerKey)
+                        _tempRemoveKeys.Clear();
+                        for (int h = 0; h < _stepHitEvents.Count; h++)
                         {
-                            if (kv.Value == localId) _tempRemoveKeys.Add(kv.Key);
+                            uint localId = _stepHitEvents[h].ProjectileId;
+                            foreach (var kv in _cosmeticProjByServerKey)
+                            {
+                                if (kv.Value == localId) _tempRemoveKeys.Add(kv.Key);
+                            }
                         }
+                        for (int r = 0; r < _tempRemoveKeys.Count; r++) _cosmeticProjByServerKey.Remove(_tempRemoveKeys[r]);
                     }
-                    for (int r = 0; r < _tempRemoveKeys.Count; r++) _cosmeticProjByServerKey.Remove(_tempRemoveKeys[r]);
+                    _stepHitEvents.Clear();
                 }
-                _stepHitEvents.Clear();
                 visualPool.SyncFromSimulator(_clientCosmeticProjectileSim, dt);
             }
 

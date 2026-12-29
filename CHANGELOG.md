@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.20.2 (IF-011B — Dynamic Aiming Circle, Distance Consistency & Startup Audio -6 dB, macOS ARM64) — 2026-12-30
+- **Owner accepted:** Approved proceeding to `v0.20.3` (startup audio still too loud → further `-6 dB` + full playback audit queued in `v0.20.3`).
+- **Dynamic aiming circle:** Added pure C# `AimDispersionSimulator` (`AimDispersionProfile` + `AimDispersionSimulator`) wired identically into offline `TacticalAimHud` and multiplayer `CombatNetworkHud` (strictly independent of reload state/countdown; **visual-only pending Option 2 server-seeded cone dispersion**). Fixed `CanvasScaler`-relative FOV scaling so `15+ km/h` driving visibly expands the `MinimalDynamic` ring at both `720p` and `1080p`.
+- **Distance & projectile consistency:** Unified duplicated `220 m` ray caps onto `WeaponProfile.DefaultMaxRangeM = 280f`; aligned client cosmetic projectile stepping onto a fixed `1/60 s` accumulator matching server ticks; preserved `gravityScale = 0.35`.
+- **Startup audio (first pass):** Reduced `startupVolume` `0.72 → 0.36` (`-6.02 dB`).
+- **Verification:** `126/126` EditMode + `91/91` PlayMode = **`217/217 PASS`**; `6/6` standalone 3P scenarios (`0` errors, `0` desync, `0` dup); no-arg direct launch verified (`CombatTest`, `1920×1080` windowed, `v0.20.2`); `1080p` benchmarks on pre-scaling-fix binary `1e8de006…` (`Combat 10v`: `595.8 FPS`, `Abrams 10v`: `442.2/445.8 FPS`); final binary `Game/Builds/macOS/v0.20.2/IronFrontier.app` (SHA-256 `549c12b49bb806508dd16218000add352533c990ab01f5a48a87bd81cc8cda15`), launcher `Launch_v0.20.2_Combat3P.command`.
+
 ## v0.20.1 (IF-011B — Neutralized Lifecycle & World-Anchored Overhead Vehicle HP, macOS ARM64) — 2026-12-30
 - **Owner accepted:** Overhead vehicle HP positioning, neutralized audio/exhaust shutdown, and Host `F5` restoration verified & accepted (minor note: startup audio too loud → `-6 dB` queued in `v0.20.2`).
 - **Lifecycle:** Added `TrackedVehicleAudioRig.SetEnginePowered(bool)` and `TrackedVehicleVfxRig.SetEngineActive(bool)`, wired via `CombatNetworkVehicleAuthority.ApplyNeutralizedVisual(bool)` with `[CombatNet.Lifecycle]` transition logging verified identically across Host, C1, and C2 (stops exhaust via `StopEmitting`, silences idle/load/servo loops, restores cleanly on `F5` reset).

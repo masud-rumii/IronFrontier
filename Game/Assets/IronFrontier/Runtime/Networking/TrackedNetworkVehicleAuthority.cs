@@ -638,7 +638,7 @@ namespace IronFrontier.Networking
             if (muzzle == null) return;
             Vector3 origin = muzzle.position;
             Vector3 dir = muzzle.forward;
-            const float maxRange = 220f;
+            const float maxRange = WeaponProfile.DefaultMaxRangeM;
             float bestDist = maxRange;
             bool hit = false;
             Collider bestCollider = null;

@@ -115,10 +115,15 @@ namespace IronFrontier.UI
         public const float MinimalReloadOffsetX = -106f;
         public const float MinimalDistanceOffsetX = 110f;
 
+        private readonly AimDispersionSimulator _dispersionSim = new AimDispersionSimulator();
+        private float _prevTurretYawForBloom;
+        private bool _hasPrevTurretYawForBloom;
+        private int _lastShotsForBloom;
         private float _smoothedAlignFill = 1f;
         private float _smoothedReloadFill = 1f;
         private float _smoothedMinScale = 1f;
         private float _smoothedMinAngleDeg;
+        public AimDispersionSimulator DispersionSimulator => _dispersionSim;
         private float _hitMarkerTimer;
         private float _lastKnownHitBanner;
         private float _targetHpShowTimer;
@@ -763,7 +768,29 @@ namespace IronFrontier.UI
                 bool isReloading = combat.IsValid && reloadState == ReloadState.Reloading;
                 float reloadProg = isReloading ? Mathf.Clamp01(combat.ReloadProgress01) : 1f;
                 Color minCol = EvaluateMinimalRingColor(eval, reloadState);
-                float targetScale = EvaluateMinimalRingScale(snap.Turret.AngularErrorDeg, snap.Vehicle.SpeedKmh, warn);
+
+                // Shared dynamic aiming-circle bloom & gradual settling (strictly independent of reload state).
+                // NOTE: Drives visual reticle presentation only in v0.20.2 (shots stay deterministic pending Option 2).
+                if (combat.IsValid && combat.ShotsFired < _lastShotsForBloom)
+                {
+                    _dispersionSim.Reset();
+                    _lastShotsForBloom = combat.ShotsFired;
+                }
+                else if (combat.IsValid && combat.ShotsFired > _lastShotsForBloom)
+                {
+                    _dispersionSim.OnShotFired();
+                    _lastShotsForBloom = combat.ShotsFired;
+                }
+                float curTurYaw = snap.Turret.TurretYawLocalDeg;
+                float turRate = _hasPrevTurretYawForBloom && dt > 0.0005f
+                    ? Mathf.Abs(Mathf.DeltaAngle(_prevTurretYawForBloom, curTurYaw)) / dt
+                    : 0f;
+                _prevTurretYawForBloom = curTurYaw;
+                _hasPrevTurretYawForBloom = true;
+                _dispersionSim.Step(dt, snap.Vehicle.ForwardSpeedMps, snap.Vehicle.YawRateDegPerSec, turRate);
+                float vFov = _cam != null ? _cam.fieldOfView : 60f;
+                float targetScale = _dispersionSim.EvaluateRingScale(vFov, Screen.height, 60f);
+                if (warn) targetScale = Mathf.Min(2.65f, targetScale * 1.06f);
                 float targetAngle = EvaluateMinimalRingRotationDeg(eval);
                 _smoothedMinScale = Mathf.Lerp(_smoothedMinScale, targetScale, smooth);
                 _smoothedMinAngleDeg = Mathf.LerpAngle(_smoothedMinAngleDeg, targetAngle, smooth);

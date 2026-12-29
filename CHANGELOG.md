@@ -1,4 +1,15 @@
 # Changelog
+
+## v0.20.1 (IF-011B — Neutralized Lifecycle & World-Anchored Overhead Vehicle HP, macOS ARM64) — 2026-12-30
+- **Owner accepted:** Overhead vehicle HP positioning, neutralized audio/exhaust shutdown, and Host `F5` restoration verified & accepted (minor note: startup audio too loud → `-6 dB` queued in `v0.20.2`).
+- **Lifecycle:** Added `TrackedVehicleAudioRig.SetEnginePowered(bool)` and `TrackedVehicleVfxRig.SetEngineActive(bool)`, wired via `CombatNetworkVehicleAuthority.ApplyNeutralizedVisual(bool)` with `[CombatNet.Lifecycle]` transition logging verified identically across Host, C1, and C2 (stops exhaust via `StopEmitting`, silences idle/load/servo loops, restores cleanly on `F5` reset).
+- **Overhead vehicle HP:** Reserved `targetHpRoot` strictly for non-vehicle practice targets; expanded preallocated overhead pool to `10` slots (5v5-ready) anchored above each visible, unoccluded remote vehicle (`<= 160 m`, viewport + `Physics.Linecast` on layers 8 & 9), showing full/damaged/neutralized HP without firing first and zero duplicates.
+- **Verification:** `122/122` EditMode + `91/91` PlayMode = **`213/213 PASS`**; `6/6` standalone 3P scenarios (`0` errors, 3-way PvP verified); live 3-perspective screenshots verified; binary `Game/Builds/macOS/v0.20.1/IronFrontier.app` (SHA-256 `c494c7258c15972df9ee7cf6fa5f7ef0d8f4e1d7dd0301b942875eff3c3de1cd`).
+
+## v0.20 (IF-011 — Combat Health, Damage & 3-Player Multiplayer Stabilization, macOS ARM64) — 2026-12-29
+- **Owner accepted:** `10/10` stabilization acceptance tests passed on `v0.20-rc2` (`Game/Builds/macOS/v0.20-rc2/IronFrontier.app`, SHA-256 `1bf2f28d5750a009ae2bd4b093d8c0728dc96ece1e8be93df08e61f1471f5f71`); merged to `main` @ `ff2cdc4`, local annotated tag `v0.20`.
+- **Verification:** `213/213` automated tests, `6/6` standalone 3P scenarios (incl. 3-way PvP `Host↔C1↔C2`), `600 s` stressed soak (`330` shots, `20` hits, `0` desync, `0` dup, `8` live window resizes). Explicitly NOT RUN: 60-min automated soak and 30-min visible-window manual test; no Dec 29 `.ips` crash reports found and original black/magenta frame did not reproduce.
+
 ## v0.18.4 (IF-010 final corrective closeout — accepted default `MinimalDynamic`, tag `v0.18.4`) — 2026-12-29
 - **Product owner acceptance:** Approved **`MinimalDynamic`** (`v0.18.4`) as the default aiming HUD; aiming redesign closed. Minor cosmetic preference (inward-pointing translucent polygon backgrounds for reload countdown & distance labels) carried into `IF-011`.
 - **Corrective progression (`v0.18` → `v0.18.4`, branch `fix/v0.18.1-target-hud`):**

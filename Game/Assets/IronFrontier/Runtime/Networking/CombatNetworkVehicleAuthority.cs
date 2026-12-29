@@ -517,10 +517,18 @@ namespace IronFrontier.Networking
 
         private void ApplyNeutralizedVisual(bool neutralized)
         {
-            // Only mutate MPBs when state actually transitions — zero per-snapshot allocations
-            // and zero collateral writes to ParticleSystemRenderers, tracks, or peer stripes.
+            // Only mutate MPBs & lifecycle rigs when state actually transitions — zero per-snapshot
+            // allocations and zero collateral writes to ParticleSystemRenderers, tracks, or peer stripes.
             if (neutralized == _visualNeutralizedApplied) return;
             _visualNeutralizedApplied = neutralized;
+
+            if (_vehicleAuthority != null)
+            {
+                if (_vehicleAuthority.AudioRig != null) _vehicleAuthority.AudioRig.SetEnginePowered(!neutralized);
+                if (_vehicleAuthority.VfxRig != null) _vehicleAuthority.VfxRig.SetEngineActive(!neutralized);
+                Debug.Log($"[CombatNet.Lifecycle] entity={CombatEntityId} neutralized={neutralized} enginePowered={!neutralized} exhaustActive={!neutralized}");
+            }
+
             if (_hullTintRenderers == null) CacheHullTintRenderers();
             if (_hullTintRenderers == null) return;
             if (_neutralizedMpb == null) _neutralizedMpb = new MaterialPropertyBlock();

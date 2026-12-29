@@ -44,6 +44,7 @@ namespace IronFrontier.Presentation
 
         private bool _initialized;
         private bool _isLocal;
+        private bool _enginePowered = true;
         private bool _hasPrevState;
         private bool _prevBlocked;
         private bool _useSurfaceA = true;
@@ -88,6 +89,7 @@ namespace IronFrontier.Presentation
         public TrackedVehicleAudioProfile AudioProfile => audioProfile;
         public VehicleAudioBudgetCoordinator BudgetCoordinator => budgetCoordinator;
         public bool IsLocalVehicle => _isLocal;
+        public bool IsEnginePowered => _enginePowered;
         public float EngineIntensity => _engineIntensity;
         public float DistanceToListenerM => _distanceToListenerM;
         public int AllowedVoices => _allowedVoices;
@@ -206,6 +208,35 @@ namespace IronFrontier.Presentation
             if (_isLocal == isLocal && _initialized) return;
             _isLocal = isLocal;
             if (_initialized) ApplySpatialSettings();
+        }
+
+        /// <summary>
+        /// Controls engine power lifecycle (e.g., neutralized vehicles silence continuous idle/load
+        /// loops and active previews immediately; arena reset restores power cleanly).
+        /// </summary>
+        public void SetEnginePowered(bool powered)
+        {
+            if (_enginePowered == powered) return;
+            _enginePowered = powered;
+            if (!powered)
+            {
+                _idleGain = 0f;
+                _loadGain = 0f;
+                _turretServoGain = 0f;
+                _barrelServoGain = 0f;
+                if (_idleSrc != null) _idleSrc.Stop();
+                if (_loadSrc != null) _loadSrc.Stop();
+                if (_turretServoSrc != null) _turretServoSrc.Stop();
+                if (_barrelServoSrc != null) _barrelServoSrc.Stop();
+                if (_previewState != EnginePreviewState.None)
+                {
+                    ResetEnginePreviewState("Neutralized");
+                }
+            }
+            else
+            {
+                _lastPreviewStatus = "Idle";
+            }
         }
 
         public bool TriggerStartupPreview() => TriggerEnginePreview(EnginePreviewState.Startup, isSpawnCue: false);
@@ -481,6 +512,14 @@ namespace IronFrontier.Presentation
             float targetIntensity = audioProfile.ComputeTargetEngineIntensity(in s.Vehicle);
             float rampRate = targetIntensity >= _engineIntensity ? audioProfile.intensityRiseSpeed : audioProfile.intensityFallSpeed;
             _engineIntensity = _hasPrevState ? Mathf.MoveTowards(_engineIntensity, targetIntensity, rampRate * stepDt) : targetIntensity;
+
+            if (!_enginePowered)
+            {
+                StopAllLoopsImmediate();
+                if (_previewState != EnginePreviewState.None) ResetEnginePreviewState("Neutralized");
+                CachePrevious(in s);
+                return;
+            }
 
             if (_allowedVoices == 0 || !s.IsValid)
             {

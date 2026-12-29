@@ -30,6 +30,7 @@ namespace IronFrontier.Presentation
 
         private bool _initialized;
         private bool _externallyEnabled = true;
+        private bool _engineActive = true;
         private bool _hasPrevPos;
         private Vector3 _prevPos;
         private int _maxBudgetParticles = 120;
@@ -38,6 +39,7 @@ namespace IronFrontier.Presentation
 
         public TrackedVehicleVfxProfile VfxProfile => vfxProfile;
         public bool IsEnabled => _externallyEnabled;
+        public bool IsEngineActive => _engineActive;
         public SurfaceType ActiveSurface => _activeSurface;
         public float LastLeftDustRate { get; private set; }
         public float LastRightDustRate { get; private set; }
@@ -79,6 +81,20 @@ namespace IronFrontier.Presentation
         {
             _externallyEnabled = enabled;
             if (!enabled) ClearAll();
+        }
+
+        /// <summary>
+        /// Controls engine-driven exhaust emission lifecycle (e.g., neutralized vehicles stop
+        /// emitting exhaust haze immediately and resume cleanly on arena reset).
+        /// </summary>
+        public void SetEngineActive(bool active)
+        {
+            _engineActive = active;
+            if (!active)
+            {
+                SetRateZero(exhaustHaze);
+                LastExhaustRate = 0f;
+            }
         }
 
         public void SetMaxParticleBudget(int rigMaxParticles)
@@ -210,7 +226,7 @@ namespace IronFrontier.Presentation
             if (exhaustHaze != null)
             {
                 float load = Mathf.Clamp01(s.Vehicle.EngineLoad);
-                LastExhaustRate = vfxProfile.enableExhaustHaze
+                LastExhaustRate = (_engineActive && vfxProfile.enableExhaustHaze)
                     ? Mathf.Lerp(vfxProfile.exhaustIdleRate, vfxProfile.exhaustFullLoadRate, load) * distScale
                     : 0f;
                 var em = exhaustHaze.emission;

@@ -118,6 +118,55 @@ namespace IronFrontier.Tests.PlayMode
             // Valid practice target collider must not trigger close-range environmental obstruction warning.
             var tgtCol = tgt.GetComponentInChildren<Collider>();
             Assert.IsTrue(sess.IsNonObstructingCombatCollider(tgtCol), "Valid practice target must not trigger BLOCKED reticle.");
+
+            // Stage B: neutralized engine audio & exhaust lifecycle + restoration.
+            var audioGo = new GameObject("TestAudioRig");
+            var audioRig = audioGo.AddComponent<TrackedVehicleAudioRig>();
+            Assert.IsTrue(audioRig.IsEnginePowered);
+            audioRig.SetEnginePowered(false);
+            Assert.IsFalse(audioRig.IsEnginePowered);
+            audioRig.SetEnginePowered(true);
+            Assert.IsTrue(audioRig.IsEnginePowered);
+            Object.Destroy(audioGo);
+
+            var vfxGo = new GameObject("TestVfxRig");
+            var vfxRig = vfxGo.AddComponent<TrackedVehicleVfxRig>();
+            Assert.IsTrue(vfxRig.IsEngineActive);
+            vfxRig.SetEngineActive(false);
+            Assert.IsFalse(vfxRig.IsEngineActive);
+            Assert.AreEqual(0f, vfxRig.LastExhaustRate);
+            vfxRig.SetEngineActive(true);
+            Assert.IsTrue(vfxRig.IsEngineActive);
+            Object.Destroy(vfxGo);
+
+            // Stage B: anti-wallhack LOS check hides occluded vehicle health indicators (test above arena geometry at y=25).
+            var testCamGo = new GameObject("TestObsCam");
+            var testCam = testCamGo.AddComponent<Camera>();
+            testCam.transform.position = new Vector3(0f, 25f, 0f);
+            testCam.transform.LookAt(new Vector3(0f, 25f, 20f));
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.layer = 9;
+            wall.transform.position = new Vector3(0f, 25f, 10f);
+            wall.transform.localScale = new Vector3(6f, 4f, 1f);
+            Physics.SyncTransforms();
+            Assert.IsFalse(CombatNetworkHud.IsHealthTargetVisible(testCam, new Vector3(0f, 25f, 20f), 160f, 300f, out _),
+                "Solid obstacle between camera and vehicle must hide health indicator.");
+            wall.transform.position = new Vector3(50f, 25f, 10f);
+            Physics.SyncTransforms();
+            Assert.IsTrue(CombatNetworkHud.IsHealthTargetVisible(testCam, new Vector3(0f, 25f, 20f), 160f, 300f, out _),
+                "Clear line of sight within range and reticle radius must reveal vehicle health.");
+            Assert.IsFalse(CombatNetworkHud.IsHealthTargetVisible(testCam, new Vector3(0f, 25f, 200f), 160f, 300f, out _),
+                "Vehicle beyond max visibility range must stay hidden.");
+
+            // Overhead bar eligibility: every valid remote vehicle gets its own hull-anchored bar
+            // (local player vehicle uses bottom-left HP bar instead; reticle bar is practice-target only).
+            Assert.IsFalse(CombatNetworkHud.ShouldShowOverheadBar(0u, 1000u));
+            Assert.IsFalse(CombatNetworkHud.ShouldShowOverheadBar(1000u, 1000u));
+            Assert.IsTrue(CombatNetworkHud.ShouldShowOverheadBar(1001u, 1000u));
+            Assert.IsTrue(CombatNetworkHud.ShouldShowOverheadBar(1002u, 1000u));
+
+            Object.Destroy(wall);
+            Object.Destroy(testCamGo);
         }
     }
 }

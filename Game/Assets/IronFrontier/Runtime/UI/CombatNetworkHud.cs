@@ -76,8 +76,30 @@ namespace IronFrontier.UI
         private float _smoothedScale = 1f;
         private float _smoothedAngleDeg;
         private bool _f9Open;
+        private struct OverheadSlot
+        {
+            public GameObject Root;
+            public RectTransform Rect;
+            public Image Fill;
+            public Text Label;
+            public int LastHp;
+            public bool LastNeut;
+        }
+        private OverheadSlot[] _overheadSlots;
+        private const int MaxOverheadSlots = 10; // Bounded reusable pool supporting up to 5v5 future matches
+        private const float OverheadWorldOffsetY = 4.15f;
 
         public bool IsF9DiagnosticsOpen => _f9Open;
+        public int ActiveOverheadBarCount
+        {
+            get
+            {
+                if (_overheadSlots == null) return 0;
+                int c = 0;
+                for (int i = 0; i < _overheadSlots.Length; i++) if (_overheadSlots[i].Root != null && _overheadSlots[i].Root.activeSelf) c++;
+                return c;
+            }
+        }
         public string CurrentPlayerHpText => hpText != null ? hpText.text : string.Empty;
         public bool IsTargetHpVisible => targetHpRoot != null && targetHpRoot.activeSelf;
         public string CurrentTargetHpText => targetHpText != null && targetHpRoot != null && targetHpRoot.activeSelf ? targetHpText.text : string.Empty;
@@ -108,6 +130,48 @@ namespace IronFrontier.UI
             if (distanceBacking != null) { distanceBacking.SetDirection(false); distanceBacking.gameObject.SetActive(false); }
             if (distanceText != null) distanceText.gameObject.SetActive(false);
             if (f9DiagPanel != null) f9DiagPanel.SetActive(false);
+            CreateOverheadBarPool();
+        }
+
+        private void CreateOverheadBarPool()
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _overheadSlots = new OverheadSlot[MaxOverheadSlots];
+            for (int i = 0; i < MaxOverheadSlots; i++)
+            {
+                var bgGo = new GameObject($"OverheadHp_{i}", typeof(RectTransform), typeof(Image));
+                bgGo.transform.SetParent(transform, false);
+                // Render behind reticle/corner panels so overhead indicators never obscure aiming UI.
+                bgGo.transform.SetAsFirstSibling();
+                var bg = bgGo.GetComponent<Image>();
+                bg.color = new Color(0.05f, 0.07f, 0.10f, 0.72f);
+                bg.raycastTarget = false;
+                var rt = bg.rectTransform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.zero;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(84f, 18f);
+
+                var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+                fillGo.transform.SetParent(bgGo.transform, false);
+                var fill = fillGo.GetComponent<Image>();
+                fill.raycastTarget = false;
+                var frt = fill.rectTransform;
+                frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one;
+                frt.pivot = new Vector2(0f, 0.5f);
+                frt.offsetMin = new Vector2(2f, 2f); frt.offsetMax = new Vector2(-2f, -2f);
+
+                var lblGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
+                lblGo.transform.SetParent(bgGo.transform, false);
+                var lbl = lblGo.GetComponent<Text>();
+                lbl.font = font; lbl.fontSize = 12; lbl.alignment = TextAnchor.MiddleCenter;
+                lbl.fontStyle = FontStyle.Bold; lbl.color = Color.white; lbl.raycastTarget = false;
+                var lrt = lbl.rectTransform;
+                lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+                lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+
+                bgGo.SetActive(false);
+                _overheadSlots[i] = new OverheadSlot { Root = bgGo, Rect = rt, Fill = fill, Label = lbl, LastHp = -1, LastNeut = false };
+            }
         }
 
         private static void SuppressLegacyOverlays()
@@ -289,14 +353,19 @@ namespace IronFrontier.UI
                 }
             }
 
-            // 6. Authoritative target/enemy-vehicle HP bar above reticle
+            // 6. Reticle-relative health bar is strictly reserved for NON-VEHICLE practice targets.
+            //    Remote vehicles NEVER reuse targetHpRoot; each visible remote vehicle owns its own
+            //    world-anchored overhead indicator (zero reticle stealing, zero duplicate bars).
             if (targetHpRoot != null)
             {
-                uint tgtId = session.LastClientHitEntityId;
+                uint practiceTgtId = (!session.LastClientHitIsVehicle && session.LastClientHitShowTimer > 0.01f)
+                    ? session.LastClientHitEntityId
+                    : 0u;
                 int tCur = 0, tMax = 1;
                 bool tNeut = false;
-                bool showTgt = session.LastClientHitShowTimer > 0.01f &&
-                               session.TryGetAuthoritativeEntityHealth(tgtId, out tCur, out tMax, out tNeut, out _);
+                bool showTgt = practiceTgtId != 0 &&
+                               session.TryGetAuthoritativeEntityHealth(practiceTgtId, out tCur, out tMax, out tNeut, out bool isVeh) &&
+                               !isVeh;
                 if (targetHpRoot.activeSelf != showTgt) targetHpRoot.SetActive(showTgt);
                 if (showTgt)
                 {
@@ -329,6 +398,10 @@ namespace IronFrontier.UI
                     _lastTgtHp = -1;
                 }
             }
+
+            // 6b. World-anchored overhead HP indicator above EVERY visible unoccluded remote vehicle
+            //     (never shows local player's vehicle; never exposes occluded/out-of-range vehicles).
+            UpdateOverheadVehicleBars(local);
 
             // 7. Damage popup (-250) & subtle received-damage vignette
             if (damagePopupText != null)
@@ -406,6 +479,105 @@ namespace IronFrontier.UI
                     f9DiagText.text = _sb.ToString();
                 }
             }
+        }
+
+        /// <summary>
+        /// Pure eligibility helper for world-anchored overhead remote vehicle HP bars.
+        /// Every valid remote vehicle (damaged, full HP, or neutralized) gets its own bar above
+        /// its hull when visible; local player's own vehicle uses the bottom-left HP bar instead.
+        /// </summary>
+        public static bool ShouldShowOverheadBar(uint entityId, uint localEntityId)
+        {
+            return entityId != 0 && entityId != localEntityId;
+        }
+
+        private void UpdateOverheadVehicleBars(CombatNetworkVehicleAuthority local)
+        {
+            if (_overheadSlots == null) return;
+            int used = 0;
+            if (session != null && _cam != null)
+            {
+                var vehicles = session.Vehicles;
+                for (int i = 0; i < vehicles.Count && used < _overheadSlots.Length; i++)
+                {
+                    CombatNetworkVehicleAuthority v = vehicles[i];
+                    if (v == null || v == local || !v.IsSpawned) continue;
+                    uint id = v.CombatEntityId;
+                    if (!ShouldShowOverheadBar(id, local.CombatEntityId)) continue;
+                    if (!session.TryGetAuthoritativeEntityHealth(id, out int vCur, out int vMax, out bool vNeut, out _)) continue;
+
+                    Vector3 losCenter = v.transform.position + Vector3.up * 1.4f;
+                    if (!IsHealthTargetVisible(_cam, losCenter, MaxVehicleHealthVisibilityM, float.MaxValue, out _)) continue;
+
+                    Vector3 sp = _cam.WorldToScreenPoint(v.transform.position + Vector3.up * OverheadWorldOffsetY);
+                    if (sp.z <= 0.1f || sp.x < 0f || sp.x > Screen.width || sp.y < 0f || sp.y > Screen.height) continue;
+
+                    ref OverheadSlot slot = ref _overheadSlots[used++];
+                    if (!slot.Root.activeSelf) slot.Root.SetActive(true);
+                    slot.Rect.position = new Vector3(sp.x, sp.y, 0f);
+                    float v01 = vMax > 0 ? Mathf.Clamp01((float)vCur / vMax) : 0f;
+                    slot.Fill.rectTransform.localScale = new Vector3(v01, 1f, 1f);
+                    slot.Fill.color = vNeut ? NeutBarCol : TacticalAimHud.EvaluateHpBarColor(v01);
+                    if (slot.LastHp != vCur || slot.LastNeut != vNeut)
+                    {
+                        slot.LastHp = vCur;
+                        slot.LastNeut = vNeut;
+                        if (vNeut)
+                        {
+                            slot.Label.text = "NEUT";
+                            slot.Label.color = NeutTextCol;
+                        }
+                        else
+                        {
+                            _sb.Clear();
+                            _sb.Append(vCur);
+                            slot.Label.text = _sb.ToString();
+                            slot.Label.color = Color.white;
+                        }
+                    }
+                }
+            }
+
+            for (int i = used; i < _overheadSlots.Length; i++)
+            {
+                if (_overheadSlots[i].Root.activeSelf) _overheadSlots[i].Root.SetActive(false);
+                _overheadSlots[i].LastHp = -1;
+            }
+        }
+
+        private const int OcclusionLayerMask = (1 << 8) | (1 << 9);
+        private const float MaxVehicleHealthVisibilityM = 160f;
+
+        /// <summary>
+        /// Pure visibility gate preventing health indicators from revealing hidden, off-screen,
+        /// out-of-range, or occluded vehicles behind terrain/walls/obstacles.
+        /// </summary>
+        public static bool IsHealthTargetVisible(
+            Camera cam,
+            Vector3 targetWorldCenter,
+            float maxRangeM,
+            float maxReticleRadiusPx,
+            out float reticleDistPx)
+        {
+            reticleDistPx = float.MaxValue;
+            if (cam == null) return false;
+            Vector3 camPos = cam.transform.position;
+            float distSq = (targetWorldCenter - camPos).sqrMagnitude;
+            if (distSq > maxRangeM * maxRangeM || distSq < 0.01f) return false;
+
+            Vector3 sp = cam.WorldToScreenPoint(targetWorldCenter);
+            if (sp.z <= 0.1f || sp.x < 0f || sp.x > Screen.width || sp.y < 0f || sp.y > Screen.height)
+                return false;
+
+            Vector2 screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            reticleDistPx = Vector2.Distance(new Vector2(sp.x, sp.y), screenCenter);
+            if (reticleDistPx > maxReticleRadiusPx) return false;
+
+            // Strict line-of-sight occlusion check against terrain (layer 8) & solid env/obstacles (layer 9).
+            if (Physics.Linecast(camPos, targetWorldCenter, OcclusionLayerMask, QueryTriggerInteraction.Ignore))
+                return false;
+
+            return true;
         }
 
         private static Vector3 ProjectClamped(Camera cam, Vector3 worldPos, out bool clamped)

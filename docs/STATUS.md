@@ -1,8 +1,8 @@
 # Current status
-Blueprint version: 1.0 | Game version: **v0.18.4 (IF-010 accepted & closed — macOS ARM64 offline scope)** | Phase: **3 in progress** (`IF-010` complete, tag `v0.18.4`; `IF-011` offline health/damage authorized, networking wire contract pending architect review)
-Authorized milestone: **IF-010 / v0.18.4 accepted & closed** (merged `fix/v0.18.1-target-hud` → `main`, local annotated tag `v0.18.4`, no remote push; **owner approved `MinimalDynamic` default aiming HUD**, **`199/199` tests PASS**, `v0.18.4/IronFrontier.app` SHA-256 `bc9ff9d8…`). All historical tags (`v0.16`, `v0.18`, etc.) & builds (`v0.16`–`v0.18.4`) preserved.
+Blueprint version: 1.0 | Game version: **v0.20.1 (IF-011 accepted & closed — macOS ARM64 offline & 3-player localhost scope)** | Phase: **3 in progress** (`IF-010` tag `v0.18.4`, `IF-011` tag `v0.20`, **`v0.20.1` accepted & closed**; `v0.20.2` authorized)
+Authorized milestone: **v0.20.1 accepted & closed** (merged `if-011/v0.20.1-lifecycle-health` → `main`, local annotated tag `v0.20.1`, no remote push; **owner accepted overhead vehicle HP positioning, neutralized lifecycle, and Host `F5` reset**, `213/213` tests PASS, `6/6` standalone 3P scenarios PASS, `v0.20.1/IronFrontier.app` SHA-256 `c494c725…`). Minor owner note carried into `v0.20.2`: engine startup audio too loud (~-6 dB reduction).
 Unity editor / packages / hardware: Apple M4 Mac mini (`Mac16,10`), 16 GiB RAM, macOS `27.4.0`, Unity `6000.7.1f1` (`d6f3d73be958`, `arm64`, Metal, standard Mono, URP `17.7.0`, Input System `6.7.0`, Test Framework `1.9.0`, uGUI `2.7.0`, NGO `3.2.1`, Unity Transport `6.7.0`). Direct manifest dependencies: `46`; total locked packages: `64` (`0` mismatches; zero package changes vs `v0.16`). Disk: **`37Gi` free** on `/System/Volumes/Data`.
-Git repository: `main` at tag **`v0.18.4`** (no remote, no push). `v0.18` (`dfa8cd3`), `v0.16` (`aa40753`), `v0.14` (`a7b34ff`), and `v0.12` (`57302fb`) historical baselines preserved.
+Git repository: `main` at tag **`v0.20.1`** (no remote, no push). `v0.20` (`ff2cdc4`), `v0.18.4` (`76f9d49`), `v0.18` (`dfa8cd3`), `v0.16` (`aa40753`), `v0.14` (`a7b34ff`), and `v0.12` (`57302fb`) historical baselines preserved.
 
 | Milestone | Status | Evidence | Owner acceptance |
 |---|---|---|---|

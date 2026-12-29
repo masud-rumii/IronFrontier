@@ -58,7 +58,8 @@ namespace IronFrontier.Core
                     {
                         explicitScene = commandLineArgs[i + 1];
                         if (string.Equals(explicitScene, "NetworkTest", StringComparison.Ordinal) ||
-                            string.Equals(explicitScene, "TrackedNetworkTest", StringComparison.Ordinal))
+                            string.Equals(explicitScene, "TrackedNetworkTest", StringComparison.Ordinal) ||
+                            string.Equals(explicitScene, "CombatNetworkTest", StringComparison.Ordinal))
                         {
                             shouldRunInBackground = true;
                         }

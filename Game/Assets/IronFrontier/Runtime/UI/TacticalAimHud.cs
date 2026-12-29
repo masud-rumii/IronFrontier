@@ -81,21 +81,37 @@ namespace IronFrontier.UI
         [Header("Compact Typography")]
         [SerializeField] private Text aimStateLabel;
         [SerializeField] private Text distanceLabel;
-        [SerializeField] private Image distanceLabelBacking;
+        [SerializeField] private InwardPointerPillGraphic distanceLabelBacking;
         [SerializeField] private Text reloadCountdownLabel;
-        [SerializeField] private Image reloadCountdownBacking;
+        [SerializeField] private InwardPointerPillGraphic reloadCountdownBacking;
         [SerializeField] private Image aimStatePill;
         [SerializeField] private Text hitFlashLabel;
         [SerializeField] private Text topBadgeText;
         [SerializeField] private Text bottomLeftText;
         [SerializeField] private Text bottomRightText;
 
+        [Header("IF-011 Health & Damage Feedback")]
+        [SerializeField] private GameObject playerHpRoot;
+        [SerializeField] private Image playerHpFillBar;
+        [SerializeField] private Text playerHpText;
+        [SerializeField] private GameObject targetHpRoot;
+        [SerializeField] private Image targetHpFillBar;
+        [SerializeField] private Text targetHpText;
+        [SerializeField] private Text damagePopupText;
+        [SerializeField] private Image damageVignetteImage;
+
         private readonly StringBuilder _sb = new StringBuilder(128);
         private Camera _cam;
-        private Texture2D _crossTexA, _crossTexB, _crossTexC, _ringTex, _hitTex, _dotTex, _pillTex;
-        private Sprite _crossSpriteA, _crossSpriteB, _crossSpriteC, _ringSprite, _hitSprite, _dotSprite, _pillSprite;
+        private Texture2D _crossTexA, _crossTexB, _crossTexC, _ringTex, _hitTex, _dotTex, _vignetteTex;
+        private Sprite _crossSpriteA, _crossSpriteB, _crossSpriteC, _ringSprite, _hitSprite, _dotSprite, _vignetteSprite;
 
-        private static readonly Color NumericBackingColor = new Color(0.05f, 0.07f, 0.10f, 0.38f);
+        private static readonly Color NumericBackingColor = new Color(0.05f, 0.07f, 0.10f, 0.48f);
+        private static readonly Color HpHealthyColor = new Color(0.36f, 0.86f, 0.50f, 0.94f);
+        private static readonly Color HpCautionColor = new Color(0.95f, 0.74f, 0.26f, 0.94f);
+        private static readonly Color HpCriticalColor = new Color(0.94f, 0.30f, 0.22f, 0.96f);
+        private static readonly Color TargetNeutralizedColor = new Color(0.54f, 0.58f, 0.62f, 0.90f);
+        private static readonly Color TargetNeutralizedTextColor = new Color(0.92f, 0.94f, 0.96f, 0.96f);
+        private static readonly Color DamagePopupColor = new Color(1.00f, 0.84f, 0.32f, 0.98f);
         public const float MinimalReloadOffsetX = -106f;
         public const float MinimalDistanceOffsetX = 110f;
 
@@ -105,9 +121,15 @@ namespace IronFrontier.UI
         private float _smoothedMinAngleDeg;
         private float _hitMarkerTimer;
         private float _lastKnownHitBanner;
+        private float _targetHpShowTimer;
         private float _cornerTextTimer;
         private int _lastDisplayedDistanceM = -1;
         private int _lastDisplayedReloadTenths = -1;
+        private int _lastDisplayedPlayerHp = -1;
+        private int _lastDisplayedPlayerMaxHp = -1;
+        private int _lastDisplayedTargetHp = -1;
+        private bool _lastDisplayedTargetNeutralized;
+        private int _lastDisplayedDamagePopup = -1;
         private bool _initialized;
 
         public TacticalAimHudStyle ActiveStyle => activeStyle;
@@ -126,11 +148,21 @@ namespace IronFrontier.UI
         public string CurrentDistanceLabelText => distanceLabel != null && distanceLabel.gameObject.activeSelf ? distanceLabel.text : string.Empty;
         public bool IsDistanceLabelVisible => distanceLabel != null && distanceLabel.gameObject.activeSelf;
         public bool IsDistanceBackingVisible => distanceLabelBacking != null && distanceLabelBacking.gameObject.activeSelf;
+        public InwardPointerPillGraphic DistanceBackingGraphic => distanceLabelBacking;
         public RectTransform DistanceLabelRect => distanceLabel != null ? distanceLabel.rectTransform : null;
         public string CurrentReloadCountdownText => reloadCountdownLabel != null && reloadCountdownLabel.gameObject.activeSelf ? reloadCountdownLabel.text : string.Empty;
         public bool IsReloadCountdownVisible => reloadCountdownLabel != null && reloadCountdownLabel.gameObject.activeSelf;
         public bool IsReloadBackingVisible => reloadCountdownBacking != null && reloadCountdownBacking.gameObject.activeSelf;
+        public InwardPointerPillGraphic ReloadBackingGraphic => reloadCountdownBacking;
         public RectTransform ReloadCountdownRect => reloadCountdownLabel != null ? reloadCountdownLabel.rectTransform : null;
+        public string CurrentPlayerHpText => playerHpText != null ? playerHpText.text : string.Empty;
+        public float CurrentPlayerHpFill01 => playerHpFillBar != null ? playerHpFillBar.rectTransform.localScale.x : 1f;
+        public bool IsPlayerHpVisible => playerHpRoot != null && playerHpRoot.activeSelf;
+        public bool IsTargetHpVisible => targetHpRoot != null && targetHpRoot.activeSelf;
+        public string CurrentTargetHpText => targetHpText != null && targetHpRoot != null && targetHpRoot.activeSelf ? targetHpText.text : string.Empty;
+        public bool IsDamagePopupVisible => damagePopupText != null && damagePopupText.gameObject.activeSelf;
+        public string CurrentDamagePopupText => damagePopupText != null && damagePopupText.gameObject.activeSelf ? damagePopupText.text : string.Empty;
+        public bool IsDamageVignetteVisible => damageVignetteImage != null && damageVignetteImage.gameObject.activeSelf;
         public MinimalReticleRingGraphic MinimalRingGraphic => minimalRingGraphic;
         public bool IsMinimalRingGraphicVisible => minimalRingGraphic != null && minimalRingGraphic.gameObject.activeSelf;
         public int CurrentMinimalRingDotCount => minimalRingGraphic != null ? minimalRingGraphic.DotCount : 0;
@@ -381,7 +413,7 @@ namespace IronFrontier.UI
             DestroySpriteAndTex(ref _ringSprite, ref _ringTex);
             DestroySpriteAndTex(ref _hitSprite, ref _hitTex);
             DestroySpriteAndTex(ref _dotSprite, ref _dotTex);
-            DestroySpriteAndTex(ref _pillSprite, ref _pillTex);
+            DestroySpriteAndTex(ref _vignetteSprite, ref _vignetteTex);
         }
 
         private static void DestroySpriteAndTex(ref Sprite s, ref Texture2D t)
@@ -399,11 +431,14 @@ namespace IronFrontier.UI
             _ringSprite = BuildBarrelRingSprite(out _ringTex, 96);
             _hitSprite = BuildHitMarkerSprite(out _hitTex, 96);
             _dotSprite = BuildCenterDotSprite(out _dotTex, 32);
-            _pillSprite = BuildRoundedPillSprite(out _pillTex, 64, 32);
+            _vignetteSprite = BuildDamageVignetteSprite(out _vignetteTex, 128);
 
             if (barrelRingImage != null) { barrelRingImage.sprite = _ringSprite; barrelRingImage.preserveAspect = true; }
-            if (distanceLabelBacking != null) { distanceLabelBacking.sprite = _pillSprite; distanceLabelBacking.type = Image.Type.Sliced; distanceLabelBacking.color = NumericBackingColor; }
-            if (reloadCountdownBacking != null) { reloadCountdownBacking.sprite = _pillSprite; reloadCountdownBacking.type = Image.Type.Sliced; reloadCountdownBacking.color = NumericBackingColor; }
+            if (distanceLabelBacking != null) { distanceLabelBacking.SetDirection(false); distanceLabelBacking.color = NumericBackingColor; }
+            if (reloadCountdownBacking != null) { reloadCountdownBacking.SetDirection(true); reloadCountdownBacking.color = NumericBackingColor; }
+            if (damageVignetteImage != null) { damageVignetteImage.sprite = _vignetteSprite; damageVignetteImage.gameObject.SetActive(false); }
+            if (targetHpRoot != null) targetHpRoot.SetActive(false);
+            if (damagePopupText != null) damagePopupText.gameObject.SetActive(false);
             if (hitMarkerImage != null) { hitMarkerImage.sprite = _hitSprite; hitMarkerImage.preserveAspect = true; }
             if (hitMarkerRoot != null) hitMarkerRoot.gameObject.SetActive(false);
             if (hitFlashLabel != null) hitFlashLabel.gameObject.SetActive(false);
@@ -430,8 +465,13 @@ namespace IronFrontier.UI
                 if (reloadCountdownLabel != null) reloadCountdownLabel.gameObject.SetActive(false);
                 if (reloadCountdownBacking != null) reloadCountdownBacking.gameObject.SetActive(false);
                 if (minimalRingGraphic != null) minimalRingGraphic.gameObject.SetActive(false);
+                if (playerHpRoot != null) playerHpRoot.SetActive(false);
+                if (targetHpRoot != null) targetHpRoot.SetActive(false);
+                if (damagePopupText != null) damagePopupText.gameObject.SetActive(false);
+                if (damageVignetteImage != null) damageVignetteImage.gameObject.SetActive(false);
                 return;
             }
+            if (playerHpRoot != null) playerHpRoot.SetActive(true);
 
             bool isMinimalDynamic = activeStyle == TacticalAimHudStyle.MinimalDynamic;
             if (leftTrackArc != null) leftTrackArc.gameObject.SetActive(!isMinimalDynamic);
@@ -468,22 +508,24 @@ namespace IronFrontier.UI
                 }
                 if (distanceLabelBacking != null)
                 {
+                    distanceLabelBacking.SetDirection(false);
                     distanceLabelBacking.rectTransform.anchoredPosition = new Vector2(MinimalDistanceOffsetX, 0f);
-                    distanceLabelBacking.rectTransform.sizeDelta = new Vector2(58f, 22f);
+                    distanceLabelBacking.rectTransform.sizeDelta = new Vector2(64f, 22f);
                     distanceLabelBacking.color = NumericBackingColor;
                 }
                 if (distanceLabel != null)
                 {
                     distanceLabel.fontSize = 13;
                     distanceLabel.alignment = TextAnchor.MiddleCenter;
-                    distanceLabel.color = new Color(0.95f, 0.97f, 0.99f, 0.92f);
-                    distanceLabel.rectTransform.anchoredPosition = new Vector2(MinimalDistanceOffsetX, 0f);
-                    distanceLabel.rectTransform.sizeDelta = new Vector2(58f, 22f);
+                    distanceLabel.color = new Color(0.95f, 0.97f, 0.99f, 0.94f);
+                    distanceLabel.rectTransform.anchoredPosition = new Vector2(MinimalDistanceOffsetX + 3f, 0f);
+                    distanceLabel.rectTransform.sizeDelta = new Vector2(56f, 22f);
                 }
                 if (reloadCountdownBacking != null)
                 {
+                    reloadCountdownBacking.SetDirection(true);
                     reloadCountdownBacking.rectTransform.anchoredPosition = new Vector2(MinimalReloadOffsetX, 0f);
-                    reloadCountdownBacking.rectTransform.sizeDelta = new Vector2(48f, 22f);
+                    reloadCountdownBacking.rectTransform.sizeDelta = new Vector2(54f, 22f);
                     reloadCountdownBacking.color = NumericBackingColor;
                 }
                 if (reloadCountdownLabel != null)
@@ -491,8 +533,8 @@ namespace IronFrontier.UI
                     reloadCountdownLabel.fontSize = 13;
                     reloadCountdownLabel.alignment = TextAnchor.MiddleCenter;
                     reloadCountdownLabel.color = MinYellowColor;
-                    reloadCountdownLabel.rectTransform.anchoredPosition = new Vector2(MinimalReloadOffsetX, 0f);
-                    reloadCountdownLabel.rectTransform.sizeDelta = new Vector2(48f, 22f);
+                    reloadCountdownLabel.rectTransform.anchoredPosition = new Vector2(MinimalReloadOffsetX - 3f, 0f);
+                    reloadCountdownLabel.rectTransform.sizeDelta = new Vector2(46f, 22f);
                 }
                 _lastDisplayedDistanceM = -1;
                 _lastDisplayedReloadTenths = -1;
@@ -660,9 +702,11 @@ namespace IronFrontier.UI
             if (vehicleAdapter == null || vehicleAdapter.Simulator == null) return string.Empty;
             TrackedVehicleAimStateSnapshot s = vehicleAdapter.CurrentState;
             CombatStateSnapshot c = combatController != null ? combatController.CurrentSnapshot : default;
+            HealthStateSnapshot ph = combatController != null ? combatController.PlayerHealthSnapshot : default;
             string obs = vehicleAdapter.BarrelObstructed ? $"OBS {vehicleAdapter.BarrelObstructionDistanceM:F1}m" : $"{vehicleAdapter.BarrelObstructionDistanceM:F0}m CLEAR";
             return $"--- Aim / Combat Telemetry (Dev) ---\n" +
                    $"HUD Style: {ActiveStyleShortName} [F8] | Conv: {(aimCamera != null && aimCamera.UseAimPointConvergence ? "ON" : "OFF")}\n" +
+                   $"HP: {ph.CurrentHp}/{ph.MaxHp} | DmgDealt: {(combatController != null ? combatController.TotalDamageDealt : 0)} | Neut: {(combatController != null ? combatController.TargetsNeutralizedCount : 0)}\n" +
                    $"Dir Err: {s.Turret.AngularErrorDeg:F2} deg | Offset: {CurrentConvergenceErrorPx:F1} px\n" +
                    $"Turret: {s.Turret.TurretYawLocalDeg:F1} deg | Elev: {s.Turret.BarrelPitchLocalDeg:F1} deg | {obs}\n" +
                    $"Grounded: {s.Vehicle.GroundedWheelCount}/12 | Grade: {s.Vehicle.GroundInclinationDegrees:F1} deg | Pool: {c.ActiveProjectileCount}/{c.PoolCapacity}";
@@ -848,12 +892,131 @@ namespace IronFrontier.UI
                 UpdateDistanceLabel();
             }
 
+            if (combatController != null)
+            {
+                UpdateHealthAndDamageFeedback(dt);
+            }
+
             _cornerTextTimer += dt;
             if (forceText || _cornerTextTimer >= 0.08f)
             {
                 _cornerTextTimer = 0f;
                 RefreshCornerLabels(in snap, in combat);
             }
+        }
+
+        private void UpdateHealthAndDamageFeedback(float dt)
+        {
+            // Player HP bar + compact numeric readout
+            HealthStateSnapshot ph = combatController.PlayerHealthSnapshot;
+            if (ph.IsValid)
+            {
+                if (playerHpFillBar != null)
+                {
+                    playerHpFillBar.rectTransform.localScale = new Vector3(Mathf.Clamp01(ph.Health01), 1f, 1f);
+                    playerHpFillBar.color = EvaluateHpBarColor(ph.Health01);
+                }
+                if (playerHpText != null && (ph.CurrentHp != _lastDisplayedPlayerHp || ph.MaxHp != _lastDisplayedPlayerMaxHp))
+                {
+                    _lastDisplayedPlayerHp = ph.CurrentHp;
+                    _lastDisplayedPlayerMaxHp = ph.MaxHp;
+                    _sb.Clear();
+                    _sb.Append(ph.CurrentHp).Append(" / ").Append(ph.MaxHp);
+                    playerHpText.text = _sb.ToString();
+                }
+            }
+
+            // Brief numeric damage popup (-250) near reticle on valid target damage
+            float popupRem = combatController.LastDamagePopupRemaining;
+            if (damagePopupText != null)
+            {
+                bool showPopup = popupRem > 0.01f && combatController.LastDamageDealtAmount > 0;
+                if (damagePopupText.gameObject.activeSelf != showPopup) damagePopupText.gameObject.SetActive(showPopup);
+                if (showPopup)
+                {
+                    int dmg = combatController.LastDamageDealtAmount;
+                    if (dmg != _lastDisplayedDamagePopup)
+                    {
+                        _lastDisplayedDamagePopup = dmg;
+                        _sb.Clear();
+                        _sb.Append('-').Append(dmg);
+                        damagePopupText.text = _sb.ToString();
+                    }
+                    float k = Mathf.Clamp01(popupRem / 0.65f);
+                    damagePopupText.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Lerp(58f, 34f, k));
+                    Color pc = DamagePopupColor;
+                    pc.a = Mathf.Clamp01(k * 1.4f);
+                    damagePopupText.color = pc;
+                }
+                else
+                {
+                    _lastDisplayedDamagePopup = -1;
+                }
+            }
+
+            // Subtle received-damage vignette pulse when player takes damage
+            if (damageVignetteImage != null)
+            {
+                float recvRem = combatController.LastDamageReceivedRemaining;
+                bool showVig = recvRem > 0.01f;
+                if (damageVignetteImage.gameObject.activeSelf != showVig) damageVignetteImage.gameObject.SetActive(showVig);
+                if (showVig)
+                {
+                    float kv = Mathf.Clamp01(recvRem / 0.45f);
+                    damageVignetteImage.color = new Color(0.85f, 0.14f, 0.10f, kv * 0.36f);
+                }
+            }
+
+            // Unobtrusive target health bar (shows briefly after hitting a target or while aiming at a damaged target)
+            if (targetHpRoot != null)
+            {
+                if (popupRem > 0.01f) _targetHpShowTimer = 2.6f;
+                else if (_targetHpShowTimer > 0f) _targetHpShowTimer = Mathf.Max(0f, _targetHpShowTimer - dt);
+
+                TrainingTargetPractice tgt = combatController.LastHitTarget;
+                bool aimedNearDamaged = false;
+                if (tgt != null && aimCamera != null && aimCamera.DesiredAimHitSomething && tgt.CurrentHealth < tgt.MaxHealth)
+                {
+                    aimedNearDamaged = (aimCamera.DesiredAimWorldPoint - tgt.transform.position).sqrMagnitude < 25f;
+                }
+
+                bool showTargetHp = tgt != null && (_targetHpShowTimer > 0.01f || aimedNearDamaged);
+                if (targetHpRoot.activeSelf != showTargetHp) targetHpRoot.SetActive(showTargetHp);
+                if (showTargetHp)
+                {
+                    HealthStateSnapshot th = tgt.HealthSnapshot;
+                    bool neut = th.Status == EntityHealthStatus.Neutralized;
+                    if (targetHpFillBar != null)
+                    {
+                        targetHpFillBar.rectTransform.localScale = new Vector3(Mathf.Clamp01(th.Health01), 1f, 1f);
+                        targetHpFillBar.color = neut ? TargetNeutralizedColor : EvaluateHpBarColor(th.Health01);
+                    }
+                    if (targetHpText != null && (th.CurrentHp != _lastDisplayedTargetHp || neut != _lastDisplayedTargetNeutralized))
+                    {
+                        _lastDisplayedTargetHp = th.CurrentHp;
+                        _lastDisplayedTargetNeutralized = neut;
+                        if (neut)
+                        {
+                            targetHpText.text = "NEUTRALIZED";
+                            targetHpText.color = TargetNeutralizedTextColor;
+                        }
+                        else
+                        {
+                            _sb.Clear();
+                            _sb.Append(th.CurrentHp).Append(" / ").Append(th.MaxHp);
+                            targetHpText.text = _sb.ToString();
+                            targetHpText.color = new Color(0.95f, 0.97f, 0.99f, 0.94f);
+                        }
+                    }
+                }
+            }
+        }
+
+        public static Color EvaluateHpBarColor(float health01)
+        {
+            if (health01 >= 0.50f) return HpHealthyColor;
+            if (health01 >= 0.25f) return HpCautionColor;
+            return HpCriticalColor;
         }
 
         private void UpdateReloadCountdownLabel(ReloadState state, float remainingSec)
@@ -1133,36 +1296,30 @@ namespace IronFrontier.UI
             return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
-        private static Sprite BuildRoundedPillSprite(out Texture2D tex, int width, int height)
+        private static Sprite BuildDamageVignetteSprite(out Texture2D tex, int size)
         {
-            tex = new Texture2D(width, height, TextureFormat.RGBA32, mipChain: false)
+            tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
             {
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear
             };
-            var px = new Color32[width * height];
-            float rx = (width - 2) * 0.5f;
-            float ry = (height - 2) * 0.5f;
-            float corner = 7f;
-            float innerW = rx - corner;
-            float innerH = ry - corner;
-            for (int y = 0; y < height; y++)
+            var px = new Color32[size * size];
+            for (int y = 0; y < size; y++)
             {
-                for (int x = 0; x < width; x++)
+                float ny = (y / (float)(size - 1)) * 2f - 1f;
+                for (int x = 0; x < size; x++)
                 {
-                    float dx = Mathf.Abs(x - (width - 1) * 0.5f) - innerW;
-                    float dy = Mathf.Abs(y - (height - 1) * 0.5f) - innerH;
-                    float ox = Mathf.Max(dx, 0f);
-                    float oy = Mathf.Max(dy, 0f);
-                    float dist = Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(dx, dy), 0f) - corner;
-                    float alpha = Mathf.Clamp01(0.75f - dist);
-                    byte a = (byte)Mathf.RoundToInt(alpha * 255f);
-                    px[y * width + x] = new Color32(255, 255, 255, a);
+                    float nx = (x / (float)(size - 1)) * 2f - 1f;
+                    float edge = Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny));
+                    float rad = Mathf.Sqrt(nx * nx + ny * ny) * 0.72f;
+                    float m = Mathf.Clamp01((Mathf.Max(edge, rad) - 0.52f) / 0.48f);
+                    byte a = (byte)Mathf.RoundToInt(m * m * 255f);
+                    px[y * size + x] = new Color32(255, 255, 255, a);
                 }
             }
             tex.SetPixels32(px);
             tex.Apply(false, makeNoLongerReadable: true);
-            return Sprite.Create(tex, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(8, 8, 8, 8));
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         private static float SegmentMask(float along, float across, float start, float end, float halfWidth)

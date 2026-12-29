@@ -26,6 +26,7 @@ namespace IronFrontier.Presentation
     [DisallowMultipleComponent]
     public sealed class CombatTrainingController : MonoBehaviour
     {
+        public const ulong PlayerEntityId = 1000UL;
         private const float FixedStepSeconds = 1f / 60f;
         private const int MaxSubStepsPerFrame = 4;
 
@@ -36,23 +37,27 @@ namespace IronFrontier.Presentation
         [SerializeField] private TrainingTargetPractice[] targets;
         [SerializeField] private LayerMask projectileHitMask = (1 << 8) | (1 << 9) | (1 << 10);
 
-        [Header("Abstract Weapon Config")]
+        [Header("Abstract Weapon & Damage Config")]
         [SerializeField] private WeaponProfile weaponProfile = new WeaponProfile();
+        [SerializeField] private DamageProfile damageProfile = new DamageProfile();
 
         private readonly List<CombatHitEvent> _stepEvents = new List<CombatHitEvent>(16);
         private readonly Stopwatch _simWatch = new Stopwatch();
         private readonly Stopwatch _presWatch = new Stopwatch();
         private WeaponFiringSimulator _weaponSim;
         private ProjectileSimulator _projectileSim;
+        private EntityHealthSimulator _playerHealth;
         private UnityCombatWorldProbe _worldProbe;
         private Collider[] _targetColliders;
         private Func<Vector2, bool> _externalUiBlockCheck;
         private float _simAccum;
         private uint _commandSeq;
         private uint _simTick;
+        private uint _damageEventSeq;
         private bool _externalFireOverride;
         private bool _externalFirePressed;
         private bool _externalFireHeld;
+        private bool _latchedFirePressed;
         private bool _initialized;
 
 #if !UNITY_EDITOR
@@ -63,6 +68,11 @@ namespace IronFrontier.Presentation
         private int _cliSeqFrameIdx;
         private float _cliQuitAfterSec = -1f;
         private bool _cliAutoFire;
+        private int _cliAutoFireCount = 1;
+        private int _cliAutoFiresDone;
+        private float _cliNextAutoFireAt = 0.8f;
+        private bool _cliTestPlayerHit;
+        private bool _cliTestPlayerHitDone;
         private bool _cliGunner;
         private bool _cliCloseTarget;
         private bool _cliMoveFwd;
@@ -74,13 +84,24 @@ namespace IronFrontier.Presentation
 #endif
 
         public WeaponProfile WeaponConfig => weaponProfile;
+        public DamageProfile DamageConfig => damageProfile;
         public WeaponFiringSimulator WeaponSim => _weaponSim;
         public ProjectileSimulator ProjectileSim => _projectileSim;
+        public EntityHealthSimulator PlayerHealth => _playerHealth;
+        public HealthStateSnapshot PlayerHealthSnapshot => _playerHealth != null ? _playerHealth.CaptureSnapshot() : default;
         public ProjectileVisualPool VisualPool => visualPool;
         public TrainingTargetPractice[] Targets => targets;
         public CombatStateSnapshot CurrentSnapshot => _weaponSim != null ? _weaponSim.CaptureSnapshot(_projectileSim) : default;
         public float LastHitBannerRemaining { get; private set; }
+        public float LastDamagePopupRemaining { get; private set; }
+        public float LastDamageReceivedRemaining { get; private set; }
         public float LastRejectFeedbackRemaining { get; private set; }
+        public int LastDamageDealtAmount { get; private set; }
+        public int LastDamageReceivedAmount { get; private set; }
+        public int TotalDamageDealt { get; private set; }
+        public int TargetsNeutralizedCount { get; private set; }
+        public TrainingTargetPractice LastHitTarget { get; private set; }
+        public HealthStateSnapshot LastHitTargetHealthSnapshot => LastHitTarget != null ? LastHitTarget.HealthSnapshot : default;
         public CombatHitKind LastHitKind { get; private set; }
         public float LastHitDistanceM { get; private set; }
         public ulong LastHitTargetId { get; private set; }
@@ -126,9 +147,23 @@ namespace IronFrontier.Presentation
                 Debug.LogWarning($"[CombatTraining] Invalid WeaponProfile ({err}); falling back to defaults.");
                 weaponProfile = WeaponProfile.CreateDefaultTrainingProfile();
             }
+            if (damageProfile == null) damageProfile = DamageProfile.CreateDefaultProfile();
+            if (!damageProfile.Validate(out string dmgErr))
+            {
+                Debug.LogWarning($"[CombatTraining] Invalid DamageProfile ({dmgErr}); falling back to defaults.");
+                damageProfile = DamageProfile.CreateDefaultProfile();
+            }
 
             _weaponSim = new WeaponFiringSimulator(weaponProfile);
             _projectileSim = new ProjectileSimulator(weaponProfile.poolCapacity, weaponProfile.gravityScale);
+            if (_playerHealth == null)
+            {
+                _playerHealth = new EntityHealthSimulator(entityId: PlayerEntityId, teamId: 1, EntityCombatRole.Vehicle, damageProfile.vehicleMaxHealth);
+            }
+            else
+            {
+                _playerHealth.Configure(entityId: PlayerEntityId, teamId: 1, EntityCombatRole.Vehicle, damageProfile.vehicleMaxHealth);
+            }
 
             Collider[] selfCols = vehicleAdapter != null ? vehicleAdapter.GetComponentsInChildren<Collider>(true) : null;
             _worldProbe = new UnityCombatWorldProbe(projectileHitMask, selfCols);
@@ -195,6 +230,8 @@ namespace IronFrontier.Presentation
                     else if (args[i] == "-ironfrontier-combat-reload-seq" && i + 1 < args.Length) _cliReloadSeqDir = args[++i];
                     else if (args[i] == "-ironfrontier-combat-quit-after" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliQuitAfterSec);
                     else if (args[i] == "-ironfrontier-combat-autofire") _cliAutoFire = true;
+                    else if (args[i] == "-ironfrontier-combat-autofire-count" && i + 1 < args.Length) { _cliAutoFire = true; int.TryParse(args[++i], out _cliAutoFireCount); }
+                    else if (args[i] == "-ironfrontier-combat-test-player-hit") _cliTestPlayerHit = true;
                     else if (args[i] == "-ironfrontier-combat-gunner") _cliGunner = true;
                     else if (args[i] == "-ironfrontier-combat-close") _cliCloseTarget = true;
                     else if (args[i] == "-ironfrontier-combat-move-fwd") _cliMoveFwd = true;
@@ -241,16 +278,26 @@ namespace IronFrontier.Presentation
             if (!_initialized) Initialize();
             _weaponSim.Reset();
             _projectileSim.Reset();
+            if (_playerHealth != null) _playerHealth.Reset();
             _stepEvents.Clear();
             _simAccum = 0f;
             _commandSeq = 0;
             _simTick = 0;
+            _damageEventSeq = 0;
             LastHitBannerRemaining = 0f;
+            LastDamagePopupRemaining = 0f;
+            LastDamageReceivedRemaining = 0f;
             LastRejectFeedbackRemaining = 0f;
+            LastDamageDealtAmount = 0;
+            LastDamageReceivedAmount = 0;
+            TotalDamageDealt = 0;
+            TargetsNeutralizedCount = 0;
+            LastHitTarget = null;
             LastHitKind = CombatHitKind.None;
             LastHitDistanceM = 0f;
             LastHitTargetId = 0;
             LastInputBlockedByUi = false;
+            _latchedFirePressed = false;
             if (visualPool != null) visualPool.ClearAll();
             if (targets != null)
             {
@@ -278,13 +325,20 @@ namespace IronFrontier.Presentation
                 {
                     vehicleAdapter.SetExternalControl(true, new TrackedAimDriveCommand(++_commandSeq, 0.70f, 0f, false, true, 0f, -1f));
                 }
-                if (_cliAutoFire && _cliElapsed >= 0.8f && _cliElapsed <= 1.2f)
+                if (_cliAutoFire && _cliAutoFiresDone < _cliAutoFireCount && _cliElapsed >= _cliNextAutoFireAt)
                 {
                     SetExternalFireOverride(true, true, false);
+                    _cliAutoFiresDone++;
+                    _cliNextAutoFireAt = _cliElapsed + 2.55f;
                 }
                 else if (_cliAutoFire)
                 {
                     SetExternalFireOverride(false, false, false);
+                }
+                if (_cliTestPlayerHit && !_cliTestPlayerHitDone && _cliElapsed >= 1.25f)
+                {
+                    _cliTestPlayerHitDone = true;
+                    SimulateExternalTestHitOnPlayer(damageProfile.standardDamage);
                 }
                 if (!string.IsNullOrEmpty(_cliReloadSeqDir) && _cliElapsed >= _cliNextSeqTime && _cliSeqFrameIdx < 36)
                 {
@@ -315,10 +369,24 @@ namespace IronFrontier.Presentation
                 ResetTraining(resetVehicle: true);
                 return;
             }
+#if UNITY_EDITOR || DEBUG
+            if (Keyboard.current != null && Keyboard.current.f7Key.wasPressedThisFrame)
+            {
+                SimulateExternalTestHitOnPlayer(damageProfile.standardDamage);
+            }
+#endif
 
             if (LastHitBannerRemaining > 0f)
             {
                 LastHitBannerRemaining = Mathf.Max(0f, LastHitBannerRemaining - Time.unscaledDeltaTime);
+            }
+            if (LastDamagePopupRemaining > 0f)
+            {
+                LastDamagePopupRemaining = Mathf.Max(0f, LastDamagePopupRemaining - Time.unscaledDeltaTime);
+            }
+            if (LastDamageReceivedRemaining > 0f)
+            {
+                LastDamageReceivedRemaining = Mathf.Max(0f, LastDamageReceivedRemaining - Time.unscaledDeltaTime);
             }
             if (LastRejectFeedbackRemaining > 0f)
             {
@@ -332,6 +400,7 @@ namespace IronFrontier.Presentation
             if (!inputActive)
             {
                 // Hold simulation timers while paused/unfocused; never fire or advance projectiles behind menu.
+                _latchedFirePressed = false;
                 return;
             }
 
@@ -346,6 +415,7 @@ namespace IronFrontier.Presentation
             else if (blockedByUi)
             {
                 if (inputReader != null) inputReader.ConsumeFirePressed();
+                _latchedFirePressed = false;
                 firePressed = false;
                 fireHeld = false;
             }
@@ -354,6 +424,7 @@ namespace IronFrontier.Presentation
                 firePressed = inputReader != null && inputReader.ConsumeFirePressed();
                 fireHeld = inputReader != null && inputReader.IsFireHeld;
             }
+            if (firePressed) _latchedFirePressed = true;
 
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             _simAccum += dt;
@@ -363,7 +434,9 @@ namespace IronFrontier.Presentation
             while (_simAccum >= FixedStepSeconds && steps < MaxSubStepsPerFrame)
             {
                 _simAccum -= FixedStepSeconds;
-                StepSingleFixedTick(FixedStepSeconds, steps == 0 && firePressed, fireHeld, gameplayValid: true);
+                bool consumePress = _latchedFirePressed;
+                _latchedFirePressed = false;
+                StepSingleFixedTick(FixedStepSeconds, consumePress, fireHeld, gameplayValid: true);
                 steps++;
             }
             _simWatch.Stop();
@@ -402,12 +475,12 @@ namespace IronFrontier.Presentation
                 Vector3 muzzle = GetMuzzlePosition();
                 Vector3 dir = GetFireDirection();
                 var cmd = new CombatCommand(++_commandSeq, firePressed, fireHeld, gameplayValid, moving);
-                if (_weaponSim.TryFire(in cmd, 1UL, _simTick, trunnion, muzzle, dir, _worldProbe, _projectileSim, out uint projId, out FireRejectReason rejectReason, out _))
+                if (_weaponSim.TryFire(in cmd, PlayerEntityId, _simTick, trunnion, muzzle, dir, _worldProbe, _projectileSim, out uint projId, out FireRejectReason rejectReason, out _))
                 {
                     LastRejectFeedbackRemaining = 0f;
                     // Point-blank valid target inside trunnion->muzzle segment: resolve honestly at contact point.
                     if (_worldProbe != null &&
-                        _worldProbe.SweepSegment(trunnion, muzzle, 1UL, out CombatWorldHit pbHit) &&
+                        _worldProbe.SweepSegment(trunnion, muzzle, PlayerEntityId, out CombatWorldHit pbHit) &&
                         pbHit.Hit && pbHit.HitKind == CombatHitKind.TrainingTarget &&
                         _projectileSim.TryResolveImmediateHit(projId, in pbHit, out CombatHitEvent pbEvt))
                     {
@@ -429,6 +502,32 @@ namespace IronFrontier.Presentation
             }
         }
 
+        public bool ApplyPlayerDamage(in DamageRequest request, out DamageResult result)
+        {
+            if (!_initialized) Initialize();
+            bool ok = _playerHealth.ApplyDamage(in request, damageProfile.allowFriendlyFire, damageProfile.allowSelfDamage, out result);
+            if (ok)
+            {
+                LastDamageReceivedAmount = result.AppliedDamage;
+                LastDamageReceivedRemaining = 0.45f;
+            }
+            return ok;
+        }
+
+        public bool SimulateExternalTestHitOnPlayer(int damageAmount)
+        {
+            var req = new DamageRequest(
+                eventId: ++_damageEventSeq,
+                projectileId: 0u,
+                attackerId: 999UL,
+                attackerTeamId: 2,
+                targetId: PlayerEntityId,
+                targetTeamId: 1,
+                amount: damageAmount,
+                hitKind: CombatHitKind.Vehicle);
+            return ApplyPlayerDamage(in req, out _);
+        }
+
         private void HandleHitEvent(in CombatHitEvent evt)
         {
             if (evt.HitKind == CombatHitKind.Expired || evt.HitKind == CombatHitKind.None) return;
@@ -437,7 +536,6 @@ namespace IronFrontier.Presentation
             LastHitKind = evt.HitKind;
             LastHitDistanceM = Vector3.Distance(origin, evt.WorldPoint);
             LastHitTargetId = evt.TargetId;
-            LastHitBannerRemaining = evt.HitKind == CombatHitKind.TrainingTarget ? 0.85f : 0.45f;
 
             if (visualPool != null)
             {
@@ -446,19 +544,52 @@ namespace IronFrontier.Presentation
 
             if (evt.HitKind == CombatHitKind.TrainingTarget)
             {
-                _weaponSim.RecordTargetHit();
-                if (targets != null)
+                TrainingTargetPractice target = FindTargetById(evt.TargetId);
+                if (target != null)
                 {
-                    for (int i = 0; i < targets.Length; i++)
+                    LastHitTarget = target;
+                    var req = new DamageRequest(
+                        eventId: evt.EventId != 0 ? evt.EventId : ++_damageEventSeq,
+                        projectileId: evt.ProjectileId,
+                        attackerId: evt.OwnerId != 0 ? evt.OwnerId : PlayerEntityId,
+                        attackerTeamId: 1,
+                        targetId: evt.TargetId,
+                        targetTeamId: 0,
+                        amount: damageProfile.standardDamage,
+                        hitKind: CombatHitKind.TrainingTarget);
+                    if (target.ApplyDamage(in req, damageProfile.allowFriendlyFire, damageProfile.allowSelfDamage, out DamageResult dmgRes))
                     {
-                        if (targets[i] != null && targets[i].TargetId == evt.TargetId)
+                        _weaponSim.RecordTargetHit();
+                        TotalDamageDealt += dmgRes.AppliedDamage;
+                        LastDamageDealtAmount = dmgRes.AppliedDamage;
+                        LastDamagePopupRemaining = 0.65f;
+                        LastHitBannerRemaining = 0.85f;
+                        if (dmgRes.BecameNeutralized)
                         {
-                            targets[i].RegisterHit();
-                            break;
+                            TargetsNeutralizedCount++;
                         }
+                    }
+                    else
+                    {
+                        LastDamageDealtAmount = 0;
+                        LastHitBannerRemaining = 0.35f;
                     }
                 }
             }
+            else
+            {
+                LastHitBannerRemaining = 0.45f;
+            }
+        }
+
+        private TrainingTargetPractice FindTargetById(ulong id)
+        {
+            if (targets == null) return null;
+            for (int i = 0; i < targets.Length; i++)
+            {
+                if (targets[i] != null && targets[i].TargetId == id) return targets[i];
+            }
+            return null;
         }
 
         private bool IsPointerBlockedByUi()

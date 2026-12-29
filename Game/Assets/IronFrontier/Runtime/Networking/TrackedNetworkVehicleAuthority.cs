@@ -97,6 +97,8 @@ namespace IronFrontier.Networking
         private double _lastAuthTickTime;
         private bool _hasAuthPose;
         private bool _hasAutoOverride;
+        private bool _serverCombatLockout;
+        private System.Func<Collider, bool> _nonObstructingTargetFilter;
         private Vector2 _autoDrive;
         private bool _autoBrake;
         private bool _autoHasAim;
@@ -139,7 +141,22 @@ namespace IronFrontier.Networking
         public float SnapshotPublishRateHz => snapshotPublishRateHz;
         public float LastPresentationMs { get; private set; }
 
+        public void SetNonObstructingTargetFilter(System.Func<Collider, bool> filter)
+        {
+            _nonObstructingTargetFilter = filter;
+            if (_hasAuthPose) UpdateBarrelObstructionRay();
+        }
+
         public void SetSnapshotPublishRateHz(float hz) => snapshotPublishRateHz = Mathf.Clamp(hz, 10f, 60f);
+
+        public void SetServerCombatLockout(bool locked)
+        {
+            _serverCombatLockout = locked;
+            if (locked && _simulator != null)
+            {
+                _pendingServerCommand = TrackedAimDriveCommand.NeutralKeepAim(_pendingServerCommand.Sequence);
+            }
+        }
 
         public void SetAutoDriveAndAim(bool active, Vector2 move, bool brake, bool hasAim, float aimYawWorldDeg, float aimPitchWorldDeg)
         {
@@ -361,9 +378,11 @@ namespace IronFrontier.Networking
             if (!IsServer || _simulator == null) return;
 
             double now = Time.realtimeSinceStartupAsDouble;
-            TrackedAimDriveCommand cmdToRun = _validator != null && _validator.IsInputStale(now)
-                ? TrackedAimDriveCommand.NeutralKeepAim(_pendingServerCommand.Sequence)
-                : _pendingServerCommand;
+            TrackedAimDriveCommand cmdToRun = _serverCombatLockout
+                ? new TrackedAimDriveCommand(_pendingServerCommand.Sequence, 0f, 0f, serviceBrake: true, hasAimTarget: false, 0f, 0f)
+                : (_validator != null && _validator.IsInputStale(now)
+                    ? TrackedAimDriveCommand.NeutralKeepAim(_pendingServerCommand.Sequence)
+                    : _pendingServerCommand);
 
             _prevAuthState = _simulator.CurrentState;
             _currAuthState = _simulator.Step(in cmdToRun, fixedDeltaTime, NetworkObjectId, sharedFootprints);
@@ -550,8 +569,13 @@ namespace IronFrontier.Networking
             Vector2 move = _localInputReader != null ? _localInputReader.Move : Vector2.zero;
             bool brake = Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
             bool hasAim = _localAimCamera != null;
-            float aimYaw = hasAim ? _localAimCamera.DesiredAimYawDeg : 0f;
-            float aimPitch = hasAim ? _localAimCamera.DesiredAimPitchDeg : 0f;
+            float aimYaw = 0f;
+            float aimPitch = 0f;
+            if (hasAim)
+            {
+                Transform pivotRef = BarrelPivot != null ? BarrelPivot : (TurretPivot != null ? TurretPivot : transform);
+                _localAimCamera.ResolveTurretAimAngles(pivotRef.position, out aimYaw, out aimPitch);
+            }
             return new TrackedAimDriveCommand(_localCommandSequence, move.y, move.x, brake, hasAim, aimYaw, aimPitch);
         }
 
@@ -617,15 +641,20 @@ namespace IronFrontier.Networking
             const float maxRange = 220f;
             float bestDist = maxRange;
             bool hit = false;
+            Collider bestCollider = null;
             int count = Physics.RaycastNonAlloc(origin, dir, _rayHits, maxRange, barrelRayMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit h = _rayHits[i];
                 if (h.collider == null || IsSelfCollider(h.collider)) continue;
-                if (h.distance < bestDist) { bestDist = h.distance; hit = true; }
+                if (h.distance < bestDist) { bestDist = h.distance; bestCollider = h.collider; hit = true; }
             }
+            bool isValidTarget = bestCollider != null && _nonObstructingTargetFilter != null && _nonObstructingTargetFilter(bestCollider);
+            bool isTerrainGround = bestCollider != null && bestCollider.gameObject.layer == 8;
             BarrelObstructionDistanceM = bestDist;
-            BarrelObstructed = hit && bestDist < 25f;
+            // Match offline TrackedArticulatedVehicleAdapter: valid shootable targets and flat ground
+            // beyond the muzzle must never trigger false close-range BLOCKED/orange reticle state.
+            BarrelObstructed = hit && bestDist < 25f && !isValidTarget && (!isTerrainGround || _nonObstructingTargetFilter == null);
             ActualBarrelAimWorldPoint = origin + dir * bestDist;
         }
 

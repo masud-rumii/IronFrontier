@@ -1,10 +1,11 @@
+using System;
 using IronFrontier.Simulation;
 using UnityEngine;
 
 namespace IronFrontier.Presentation
 {
     /// <summary>
-    /// Non-allocating Unity Physics adapter implementing ICombatWorldProbe (IF-010 / v0.18).
+    /// Non-allocating Unity Physics adapter implementing ICombatWorldProbe (IF-010 / IF-011).
     /// Sweeps trunnion-to-muzzle clearance and projectile flight segments against terrain,
     /// environment obstacles, vehicles, and practice targets while ignoring shooter self-colliders.
     /// </summary>
@@ -16,23 +17,29 @@ namespace IronFrontier.Presentation
 
         private readonly LayerMask _hitMask;
         private readonly Collider[] _ignoredColliders;
+        private readonly Func<Collider, ulong> _vehicleEntityResolver;
         private readonly RaycastHit[] _hits = new RaycastHit[16];
 
-        public UnityCombatWorldProbe(LayerMask hitMask, Collider[] ignoredSelfColliders)
+        public UnityCombatWorldProbe(
+            LayerMask hitMask,
+            Collider[] ignoredSelfColliders,
+            Func<Collider, ulong> vehicleEntityResolver = null)
         {
             _hitMask = hitMask;
             _ignoredColliders = ignoredSelfColliders;
+            _vehicleEntityResolver = vehicleEntityResolver;
         }
 
         public bool CheckBarrelClearance(Vector3 trunnionPos, Vector3 muzzlePos, ulong ownerId, out CombatWorldHit hit)
         {
-            if (!SweepInternal(trunnionPos, muzzlePos, out hit))
+            if (!SweepInternal(trunnionPos, muzzlePos, ownerId, out hit))
             {
                 return false;
             }
-            // Point-blank valid practice targets must remain engageable (resolved cleanly at contact).
-            // Genuine walls, obstacles, vehicles, and terrain still block barrel clearance.
-            if (hit.HitKind == CombatHitKind.TrainingTarget)
+            // Point-blank valid practice targets and enemy vehicles must remain engageable
+            // (resolved cleanly at contact). Walls, obstacles, and terrain still block clearance.
+            if (hit.HitKind == CombatHitKind.TrainingTarget ||
+                (hit.HitKind == CombatHitKind.Vehicle && hit.TargetId != 0 && hit.TargetId != ownerId))
             {
                 hit = CombatWorldHit.None;
                 return false;
@@ -42,10 +49,10 @@ namespace IronFrontier.Presentation
 
         public bool SweepSegment(Vector3 start, Vector3 end, ulong ownerId, out CombatWorldHit hit)
         {
-            return SweepInternal(start, end, out hit);
+            return SweepInternal(start, end, ownerId, out hit);
         }
 
-        private bool SweepInternal(Vector3 start, Vector3 end, out CombatWorldHit hit)
+        private bool SweepInternal(Vector3 start, Vector3 end, ulong ownerId, out CombatWorldHit hit)
         {
             hit = CombatWorldHit.None;
             Vector3 delta = end - start;
@@ -56,15 +63,26 @@ namespace IronFrontier.Presentation
             int count = Physics.RaycastNonAlloc(start, dir, _hits, dist, _hitMask, QueryTriggerInteraction.Ignore);
             float bestDist = float.MaxValue;
             int bestIdx = -1;
+            ulong bestVehicleId = 0;
 
             for (int i = 0; i < count; i++)
             {
                 Collider col = _hits[i].collider;
                 if (col == null || IsIgnored(col)) continue;
+
+                ulong vehId = 0;
+                if (col.gameObject.layer == VehicleLayer && _vehicleEntityResolver != null)
+                {
+                    vehId = _vehicleEntityResolver(col);
+                    // Skip shooter's own hitbox collider automatically.
+                    if (vehId != 0 && ownerId != 0 && vehId == ownerId) continue;
+                }
+
                 if (_hits[i].distance < bestDist)
                 {
                     bestDist = _hits[i].distance;
                     bestIdx = i;
+                    bestVehicleId = vehId;
                 }
             }
 
@@ -82,7 +100,8 @@ namespace IronFrontier.Presentation
             CombatHitKind kind = layer == TerrainLayer
                 ? CombatHitKind.Terrain
                 : (layer == VehicleLayer ? CombatHitKind.Vehicle : (layer == EnvironmentLayer ? CombatHitKind.Environment : CombatHitKind.Environment));
-            hit = new CombatWorldHit(true, 0, kind, h.point, h.normal, h.distance);
+            ulong resolvedId = kind == CombatHitKind.Vehicle ? bestVehicleId : 0UL;
+            hit = new CombatWorldHit(true, resolvedId, kind, h.point, h.normal, h.distance);
             return true;
         }
 

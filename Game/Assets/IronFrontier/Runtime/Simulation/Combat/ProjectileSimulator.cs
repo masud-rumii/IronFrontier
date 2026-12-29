@@ -66,6 +66,27 @@ namespace IronFrontier.Simulation
             return false;
         }
 
+        /// <summary>
+        /// Immediately retires an active cosmetic projectile by ID at the confirmed impact point
+        /// (used by network clients so tracers never continue through tanks or targets after a hit).
+        /// </summary>
+        public bool TryTerminateAtPoint(uint projectileId, Vector3 impactPoint)
+        {
+            if (projectileId == 0) return false;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (!_slots[i].Active || _slots[i].ProjectileId != projectileId) continue;
+                ProjectileState p = _slots[i];
+                p.Position = impactPoint;
+                p.Active = false;
+                _slots[i] = p;
+                _activeCount--;
+                TotalHitCount++;
+                return true;
+            }
+            return false;
+        }
+
         public bool TrySpawn(
             ulong ownerId,
             Vector3 origin,

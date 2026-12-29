@@ -537,9 +537,9 @@ namespace IronFrontier.Editor
                         }
                     }
 
-                    // Ensure translucent numeric backing pills sit immediately BEHIND their corresponding labels.
-                    Image distBacking = EnsureNumericBacking(centerExisting.GetComponent<RectTransform>(), "DistanceLabelBacking", centerExisting.Find("DistanceLabel"), new Vector2(TacticalAimHud.MinimalDistanceOffsetX, 0f), new Vector2(58f, 22f), ref changed);
-                    Image reloadBacking = EnsureNumericBacking(centerExisting.GetComponent<RectTransform>(), "ReloadCountdownBacking", reloadExisting, new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f), new Vector2(48f, 22f), ref changed);
+                    // Ensure inward-pointing translucent polygon backings sit immediately BEHIND their corresponding labels.
+                    InwardPointerPillGraphic distBacking = EnsurePointerBacking(centerExisting.GetComponent<RectTransform>(), "DistanceLabelBacking", centerExisting.Find("DistanceLabel"), new Vector2(TacticalAimHud.MinimalDistanceOffsetX, 0f), new Vector2(64f, 22f), pointRight: false, ref changed);
+                    InwardPointerPillGraphic reloadBacking = EnsurePointerBacking(centerExisting.GetComponent<RectTransform>(), "ReloadCountdownBacking", reloadExisting, new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f), new Vector2(54f, 22f), pointRight: true, ref changed);
                     var bso = new SerializedObject(existing);
                     if (bso.FindProperty("distanceLabelBacking").objectReferenceValue != distBacking)
                     {
@@ -552,6 +552,8 @@ namespace IronFrontier.Editor
                         changed = true;
                     }
                     bso.ApplyModifiedPropertiesWithoutUndo();
+
+                    EnsureIf011HudElements(canvasGo.GetComponent<RectTransform>(), centerExisting.GetComponent<RectTransform>(), existing, ref changed);
                 }
 
                 // Ensure vector-sharp MinimalReticleRingGraphic under BarrelRingRoot
@@ -638,7 +640,7 @@ namespace IronFrontier.Editor
             stateTxt.rectTransform.anchoredPosition = new Vector2(0f, -102f);
 
             // Compact unobtrusive range label above central reticle (HUD B) / right of dot (MinimalDynamic)
-            var distBackingNew = CreateNumericBacking(centerRt, "DistanceLabelBacking", new Vector2(TacticalAimHud.MinimalDistanceOffsetX, 0f), new Vector2(58f, 22f));
+            var distBackingNew = CreatePointerBacking(centerRt, "DistanceLabelBacking", new Vector2(TacticalAimHud.MinimalDistanceOffsetX, 0f), new Vector2(64f, 22f), pointRight: false);
             var distTxt = CreateHudText(centerRt, "DistanceLabel", font, 14, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(96f, 22f));
             distTxt.color = new Color(0.96f, 0.98f, 1.00f, 0.94f);
             distTxt.rectTransform.anchoredPosition = new Vector2(0f, 68f);
@@ -646,10 +648,10 @@ namespace IronFrontier.Editor
             distTxt.gameObject.SetActive(false);
 
             // Compact numeric reload countdown left of center dot (MinimalDynamic)
-            var reloadBackingNew = CreateNumericBacking(centerRt, "ReloadCountdownBacking", new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f), new Vector2(48f, 22f));
-            var reloadTxtNew = CreateHudText(centerRt, "ReloadCountdownLabel", font, 13, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(48f, 22f));
+            var reloadBackingNew = CreatePointerBacking(centerRt, "ReloadCountdownBacking", new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f), new Vector2(54f, 22f), pointRight: true);
+            var reloadTxtNew = CreateHudText(centerRt, "ReloadCountdownLabel", font, 13, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(46f, 22f));
             reloadTxtNew.color = TacticalAimHud.MinYellowColor;
-            reloadTxtNew.rectTransform.anchoredPosition = new Vector2(TacticalAimHud.MinimalReloadOffsetX, 0f);
+            reloadTxtNew.rectTransform.anchoredPosition = new Vector2(TacticalAimHud.MinimalReloadOffsetX - 3f, 0f);
             ApplyDistanceOutline(reloadTxtNew.gameObject, ref changed);
             reloadTxtNew.gameObject.SetActive(false);
 
@@ -729,6 +731,7 @@ namespace IronFrontier.Editor
             so.FindProperty("bottomLeftText").objectReferenceValue = botLeft;
             so.FindProperty("bottomRightText").objectReferenceValue = botRight;
             so.ApplyModifiedPropertiesWithoutUndo();
+            EnsureIf011HudElements(canvasGo.GetComponent<RectTransform>(), centerRt, hud, ref changed);
             changed = true;
         }
 
@@ -758,58 +761,228 @@ namespace IronFrontier.Editor
             return ring;
         }
 
-        private static Image CreateNumericBacking(RectTransform parent, string name, Vector2 anchoredPos, Vector2 size)
+        private static InwardPointerPillGraphic CreatePointerBacking(RectTransform parent, string name, Vector2 anchoredPos, Vector2 size, bool pointRight)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(InwardPointerPillGraphic));
             go.transform.SetParent(parent, false);
-            var img = go.GetComponent<Image>();
-            img.color = new Color(0.05f, 0.07f, 0.10f, 0.38f);
+            var img = go.GetComponent<InwardPointerPillGraphic>();
+            img.color = new Color(0.05f, 0.07f, 0.10f, 0.48f);
             img.raycastTarget = false;
+            img.SetDirection(pointRight);
             img.rectTransform.anchoredPosition = anchoredPos;
             img.rectTransform.sizeDelta = size;
             go.SetActive(false);
             return img;
         }
 
-        private static Image EnsureNumericBacking(RectTransform parent, string name, Transform beforeLabel, Vector2 anchoredPos, Vector2 size, ref bool changed)
+        private static InwardPointerPillGraphic EnsurePointerBacking(RectTransform parent, string name, Transform beforeLabel, Vector2 anchoredPos, Vector2 size, bool pointRight, ref bool changed)
         {
             Transform existing = parent.Find(name);
-            Image img;
+            InwardPointerPillGraphic poly;
+            if (existing != null && existing.GetComponent<Image>() != null)
+            {
+                // Cleanly migrate old Image backing from v0.18.4 to vector InwardPointerPillGraphic.
+                UnityEngine.Object.DestroyImmediate(existing.gameObject);
+                existing = null;
+                changed = true;
+            }
             if (existing == null)
             {
-                img = CreateNumericBacking(parent, name, anchoredPos, size);
+                poly = CreatePointerBacking(parent, name, anchoredPos, size, pointRight);
                 changed = true;
             }
             else
             {
-                img = existing.GetComponent<Image>();
-                if (img == null)
+                poly = existing.GetComponent<InwardPointerPillGraphic>();
+                if (poly == null)
                 {
-                    img = existing.gameObject.AddComponent<Image>();
-                    img.raycastTarget = false;
+                    poly = existing.gameObject.AddComponent<InwardPointerPillGraphic>();
+                    poly.raycastTarget = false;
                     changed = true;
                 }
-                if ((img.rectTransform.anchoredPosition - anchoredPos).sqrMagnitude > 0.01f)
+                if (poly.PointRight != pointRight) { poly.SetDirection(pointRight); changed = true; }
+                if ((poly.rectTransform.anchoredPosition - anchoredPos).sqrMagnitude > 0.01f)
                 {
-                    img.rectTransform.anchoredPosition = anchoredPos;
+                    poly.rectTransform.anchoredPosition = anchoredPos;
                     changed = true;
                 }
-                if ((img.rectTransform.sizeDelta - size).sqrMagnitude > 0.01f)
+                if ((poly.rectTransform.sizeDelta - size).sqrMagnitude > 0.01f)
                 {
-                    img.rectTransform.sizeDelta = size;
+                    poly.rectTransform.sizeDelta = size;
                     changed = true;
                 }
             }
             if (beforeLabel != null)
             {
                 int targetIdx = beforeLabel.GetSiblingIndex();
-                if (img.transform.GetSiblingIndex() > targetIdx)
+                if (poly.transform.GetSiblingIndex() > targetIdx)
                 {
-                    img.transform.SetSiblingIndex(targetIdx);
+                    poly.transform.SetSiblingIndex(targetIdx);
                     changed = true;
                 }
             }
-            return img;
+            return poly;
+        }
+
+        private static void EnsureIf011HudElements(RectTransform canvasRt, RectTransform centerRt, TacticalAimHud hud, ref bool changed)
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var so = new SerializedObject(hud);
+
+            // 1. Subtle screen-edge received-damage vignette (placed first under canvas so behind all HUD text)
+            Transform vigTr = canvasRt.Find("DamageVignette");
+            Image vigImg;
+            if (vigTr == null)
+            {
+                var vg = new GameObject("DamageVignette", typeof(RectTransform), typeof(Image));
+                vg.transform.SetParent(canvasRt, false);
+                vg.transform.SetAsFirstSibling();
+                vigImg = vg.GetComponent<Image>();
+                vigImg.raycastTarget = false;
+                vigImg.color = new Color(0.85f, 0.14f, 0.10f, 0f);
+                var vrt = vigImg.rectTransform;
+                vrt.anchorMin = Vector2.zero;
+                vrt.anchorMax = Vector2.one;
+                vrt.offsetMin = Vector2.zero;
+                vrt.offsetMax = Vector2.zero;
+                vg.SetActive(false);
+                changed = true;
+            }
+            else
+            {
+                vigImg = vigTr.GetComponent<Image>();
+            }
+
+            // 2. Compact Player HP bar + numeric label (bottom-left above speed readout)
+            Transform pRootTr = canvasRt.Find("PlayerHpRoot");
+            GameObject pRoot;
+            Image pFill;
+            Text pText;
+            if (pRootTr == null)
+            {
+                pRoot = new GameObject("PlayerHpRoot", typeof(RectTransform), typeof(Image));
+                pRoot.transform.SetParent(canvasRt, false);
+                var bg = pRoot.GetComponent<Image>();
+                bg.color = new Color(0.05f, 0.07f, 0.10f, 0.50f);
+                bg.raycastTarget = false;
+                var pr = bg.rectTransform;
+                pr.anchorMin = new Vector2(0f, 0f);
+                pr.anchorMax = new Vector2(0f, 0f);
+                pr.pivot = new Vector2(0f, 0f);
+                pr.anchoredPosition = new Vector2(24f, 52f);
+                pr.sizeDelta = new Vector2(180f, 20f);
+
+                var fillGo = new GameObject("PlayerHpFill", typeof(RectTransform), typeof(Image));
+                fillGo.transform.SetParent(pRoot.transform, false);
+                pFill = fillGo.GetComponent<Image>();
+                pFill.color = new Color(0.36f, 0.86f, 0.50f, 0.94f);
+                pFill.raycastTarget = false;
+                var fr = pFill.rectTransform;
+                fr.anchorMin = new Vector2(0f, 0f);
+                fr.anchorMax = new Vector2(1f, 1f);
+                fr.pivot = new Vector2(0f, 0.5f);
+                fr.offsetMin = new Vector2(2f, 2f);
+                fr.offsetMax = new Vector2(-2f, -2f);
+
+                pText = CreateHudText(pRoot.GetComponent<RectTransform>(), "PlayerHpText", font, 12, TextAnchor.MiddleCenter, FontStyle.Bold, new Vector2(176f, 18f));
+                pText.text = "1000 / 1000";
+                pText.color = new Color(0.96f, 0.98f, 1.00f, 0.96f);
+                pText.rectTransform.anchorMin = Vector2.zero;
+                pText.rectTransform.anchorMax = Vector2.one;
+                pText.rectTransform.offsetMin = Vector2.zero;
+                pText.rectTransform.offsetMax = Vector2.zero;
+                changed = true;
+            }
+            else
+            {
+                pRoot = pRootTr.gameObject;
+                pFill = pRootTr.Find("PlayerHpFill")?.GetComponent<Image>();
+                pText = pRootTr.Find("PlayerHpText")?.GetComponent<Text>();
+            }
+
+            // 3. Unobtrusive Target Health indicator (above reticle, hidden until hit or aimed at damaged target)
+            Transform tRootTr = centerRt.Find("TargetHpRoot");
+            GameObject tRoot;
+            Image tFill;
+            Text tText;
+            if (tRootTr == null)
+            {
+                tRoot = new GameObject("TargetHpRoot", typeof(RectTransform), typeof(Image));
+                tRoot.transform.SetParent(centerRt, false);
+                var bg = tRoot.GetComponent<Image>();
+                bg.color = new Color(0.05f, 0.07f, 0.10f, 0.54f);
+                bg.raycastTarget = false;
+                var tr = bg.rectTransform;
+                tr.anchoredPosition = new Vector2(0f, 68f);
+                tr.sizeDelta = new Vector2(116f, 18f);
+
+                var fillGo = new GameObject("TargetHpFill", typeof(RectTransform), typeof(Image));
+                fillGo.transform.SetParent(tRoot.transform, false);
+                tFill = fillGo.GetComponent<Image>();
+                tFill.color = new Color(0.95f, 0.74f, 0.26f, 0.94f);
+                tFill.raycastTarget = false;
+                var fr = tFill.rectTransform;
+                fr.anchorMin = Vector2.zero;
+                fr.anchorMax = Vector2.one;
+                fr.pivot = new Vector2(0f, 0.5f);
+                fr.offsetMin = new Vector2(2f, 2f);
+                fr.offsetMax = new Vector2(-2f, -2f);
+
+                tText = CreateHudText(tRoot.GetComponent<RectTransform>(), "TargetHpText", font, 11, TextAnchor.MiddleCenter, FontStyle.Bold, new Vector2(112f, 16f));
+                tText.color = new Color(0.96f, 0.98f, 1.00f, 0.96f);
+                tText.rectTransform.anchorMin = Vector2.zero;
+                tText.rectTransform.anchorMax = Vector2.one;
+                tText.rectTransform.offsetMin = Vector2.zero;
+                tText.rectTransform.offsetMax = Vector2.zero;
+                tRoot.SetActive(false);
+                changed = true;
+            }
+            else
+            {
+                tRoot = tRootTr.gameObject;
+                tFill = tRootTr.Find("TargetHpFill")?.GetComponent<Image>();
+                tText = tRootTr.Find("TargetHpText")?.GetComponent<Text>();
+            }
+
+            // 4. Brief numeric damage popup (-250) rising above central reticle
+            Transform dmgTr = centerRt.Find("DamagePopupText");
+            Text dmgTxt;
+            if (dmgTr == null)
+            {
+                dmgTxt = CreateHudText(centerRt, "DamagePopupText", font, 16, TextAnchor.MiddleCenter, FontStyle.Bold, new Vector2(84f, 24f));
+                dmgTxt.color = new Color(1.00f, 0.84f, 0.32f, 0.98f);
+                dmgTxt.rectTransform.anchoredPosition = new Vector2(0f, 44f);
+                ApplyDistanceOutline(dmgTxt.gameObject, ref changed);
+                dmgTxt.gameObject.SetActive(false);
+                changed = true;
+            }
+            else
+            {
+                dmgTxt = dmgTr.GetComponent<Text>();
+            }
+
+            bool refDirty = false;
+            refDirty |= SetObjIfChanged(so, "damageVignetteImage", vigImg);
+            refDirty |= SetObjIfChanged(so, "playerHpRoot", pRoot);
+            refDirty |= SetObjIfChanged(so, "playerHpFillBar", pFill);
+            refDirty |= SetObjIfChanged(so, "playerHpText", pText);
+            refDirty |= SetObjIfChanged(so, "targetHpRoot", tRoot);
+            refDirty |= SetObjIfChanged(so, "targetHpFillBar", tFill);
+            refDirty |= SetObjIfChanged(so, "targetHpText", tText);
+            refDirty |= SetObjIfChanged(so, "damagePopupText", dmgTxt);
+            if (refDirty)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                changed = true;
+            }
+        }
+
+        private static bool SetObjIfChanged(SerializedObject so, string propName, UnityEngine.Object target)
+        {
+            var p = so.FindProperty(propName);
+            if (p == null || p.objectReferenceValue == target) return false;
+            p.objectReferenceValue = target;
+            return true;
         }
 
         private static TacticalArcGraphic CreateArcChild(RectTransform parent, string name)

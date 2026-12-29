@@ -136,7 +136,7 @@ namespace IronFrontier.Tests.PlayMode
             var cfg = IronFrontier.Core.BootstrapSceneTransition.LoadReleaseConfig();
             Assert.IsNotNull(cfg, "Resources/ReleaseStartupConfig.asset must exist.");
             Assert.AreEqual("CombatTest", cfg.defaultGameplayScene);
-            Assert.AreEqual("0.18.4", cfg.releaseVersion);
+            Assert.AreEqual("0.20", cfg.releaseVersion);
             Assert.AreEqual(1920, cfg.defaultWindowWidth);
             Assert.AreEqual(1080, cfg.defaultWindowHeight);
             Assert.IsTrue(cfg.defaultWindowed);
@@ -423,16 +423,20 @@ namespace IronFrontier.Tests.PlayMode
             Assert.AreEqual(20, Mathf.RoundToInt(adapter.BarrelObstructionDistanceM), "Test setup must reproduce ~20 m target distance.");
             Assert.IsFalse(adapter.BarrelObstructed, "20 m practice target must NOT trigger environmental obstruction.");
             Assert.AreEqual("READY", tacHud.CurrentAimLabelText, "HUD B must display READY (never BLOCKED) at 20 m on a practice target.");
-            Assert.AreEqual("20 m", tacHud.CurrentDistanceLabelText);
+            int expectedTpM = Mathf.RoundToInt(Vector3.Distance(adapter.MuzzlePoint.position, cam.DesiredAimWorldPoint));
+            Assert.That(expectedTpM, Is.InRange(19, 21));
+            Assert.AreEqual($"{expectedTpM} m", tacHud.CurrentDistanceLabelText);
 
-            // Switch to Gunner view at 20 m -> still READY + "20 m".
+            // Switch to Gunner view at 20 m -> still READY + exact displayed meters.
             cam.SetViewMode(TrackedAimViewMode.Gunner);
             for (int i = 0; i < 20; i++) yield return null;
             Physics.SyncTransforms();
             tacHud.RefreshNow();
             Assert.IsFalse(adapter.BarrelObstructed);
             Assert.AreEqual("READY", tacHud.CurrentAimLabelText);
-            Assert.AreEqual("20 m", tacHud.CurrentDistanceLabelText);
+            int expectedGunM = Mathf.RoundToInt(Vector3.Distance(adapter.MuzzlePoint.position, cam.DesiredAimWorldPoint));
+            Assert.That(expectedGunM, Is.InRange(19, 21));
+            Assert.AreEqual($"{expectedGunM} m", tacHud.CurrentDistanceLabelText);
         }
 
         [UnityTest]

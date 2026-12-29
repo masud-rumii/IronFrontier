@@ -15,12 +15,13 @@ namespace IronFrontier.Simulation
         public const int DefaultPoolCapacity = 64;
         public const int MinPoolCapacity = 4;
         public const int MaxPoolCapacity = 128;
+        public const float DefaultMaxRangeM = 280f;
 
         public string profileId = "Prototype_MainGun_Abstract";
         public float cooldownSeconds = 2.4f;
         public float projectileSpeedMps = 135f;
         public float gravityScale = 0.35f;
-        public float maxRangeM = 280f;
+        public float maxRangeM = DefaultMaxRangeM;
         public float maxLifetimeSeconds = 2.5f;
         public int poolCapacity = DefaultPoolCapacity;
         public bool allowFireWhileMoving = true;

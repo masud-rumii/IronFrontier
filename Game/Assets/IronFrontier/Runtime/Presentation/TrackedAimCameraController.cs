@@ -484,7 +484,7 @@ namespace IronFrontier.Presentation
 
             Vector3 origin = transform.position;
             Vector3 dir = TurretAimSimulator.DirectionFromWorldAngles(_desiredAimYawDeg, _desiredAimPitchDeg);
-            const float maxRange = 220f;
+            const float maxRange = WeaponProfile.DefaultMaxRangeM;
             float bestDist = maxRange;
             bool hitAny = false;
 

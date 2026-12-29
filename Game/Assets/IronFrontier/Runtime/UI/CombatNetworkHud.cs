@@ -73,9 +73,14 @@ namespace IronFrontier.UI
         private int _lastTgtHp = -1;
         private bool _lastTgtNeut;
         private float _cornerTimer;
+        private readonly AimDispersionSimulator _dispersionSim = new AimDispersionSimulator();
+        private float _prevTurretYawForBloom;
+        private bool _hasPrevTurretYawForBloom;
+        private int _lastShotsForBloom;
         private float _smoothedScale = 1f;
         private float _smoothedAngleDeg;
         private bool _f9Open;
+        public AimDispersionSimulator DispersionSimulator => _dispersionSim;
         private struct OverheadSlot
         {
             public GameObject Root;
@@ -246,10 +251,33 @@ namespace IronFrontier.UI
 
             Color dotCol = TacticalAimHud.EvaluateMinimalRingColor(eval, local.DisplayReloadState);
 
-            float targetScale = TacticalAimHud.EvaluateMinimalRingScale(
-                vSnap.IsValid ? vSnap.Turret.AngularErrorDeg : 0f,
-                vSnap.IsValid ? vSnap.Vehicle.SpeedKmh : 0f,
-                warn);
+            // Shared dynamic aiming-circle bloom & gradual settling matching offline TacticalAimHud.
+            // Strictly independent of reload state/countdown (visual-only in v0.20.2 pending Option 2).
+            int shotCount = session.IsServer ? local.ServerShotsFired : local.ClientConfirmedShots;
+            if (shotCount < _lastShotsForBloom)
+            {
+                _dispersionSim.Reset();
+                _lastShotsForBloom = shotCount;
+            }
+            else if (shotCount > _lastShotsForBloom)
+            {
+                _dispersionSim.OnShotFired();
+                _lastShotsForBloom = shotCount;
+            }
+            float curTurYaw = vSnap.IsValid ? vSnap.Turret.TurretYawLocalDeg : 0f;
+            float turRate = _hasPrevTurretYawForBloom && dt > 0.0005f
+                ? Mathf.Abs(Mathf.DeltaAngle(_prevTurretYawForBloom, curTurYaw)) / dt
+                : 0f;
+            _prevTurretYawForBloom = curTurYaw;
+            _hasPrevTurretYawForBloom = true;
+            _dispersionSim.Step(
+                dt,
+                vSnap.IsValid ? vSnap.Vehicle.ForwardSpeedMps : 0f,
+                vSnap.IsValid ? vSnap.Vehicle.YawRateDegPerSec : 0f,
+                turRate);
+            float vFov = _cam != null ? _cam.fieldOfView : 60f;
+            float targetScale = _dispersionSim.EvaluateRingScale(vFov, Screen.height, 60f);
+            if (warn) targetScale = Mathf.Min(2.65f, targetScale * 1.06f);
             float targetAngle = TacticalAimHud.EvaluateMinimalRingRotationDeg(eval);
             _smoothedScale = Mathf.Lerp(_smoothedScale, targetScale, smooth);
             _smoothedAngleDeg = Mathf.LerpAngle(_smoothedAngleDeg, targetAngle, smooth);

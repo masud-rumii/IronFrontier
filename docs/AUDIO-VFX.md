@@ -41,3 +41,16 @@ Strictly read-only presentation layer consuming interpolated `TrackedVehicleAimS
   - Longer startup/shutdown & surface loops: `CompressedInMemory`, `Vorbis q=0.55`, `32 kHz`.
 - Attribution & license notice bundled in builds: `Game/Assets/StreamingAssets/LICENSES/IF-ASSET-002-AUDIO-ATTRIBUTION.txt` (`CC BY 4.0` credits for Freesound `69203` `digifishmusic` and `128614` `smidoid`, plus CC0 provenance for the `8` CC0 source files).
 - Excluded from `Game/`: raw downloaded recordings, alternative turbine Designs B & C, unused `565492`, and `12 s` preview sweeps.
+
+---
+
+## 4. IF-012 & IF-013 Combat/Destruction Audio & VFX (`v0.22`–`v0.24`)
+- **Startup volume adjustment (`v0.20.2`–`v0.20.3`, accepted):** `startupVolume` reduced `0.36 → 0.18` and routed through `engineBusGain` (`0.72`).
+- **Combat Audio Bank (`Game/Assets/IronFrontier/Audio/Combat/`, ALL `loadType=0` `DecompressOnLoad`):**
+  - `IF-012 / v0.22` (5 CC0 clips, 0 clipped output samples, accepted tag `v0.22`): `combat_fire_main.wav` (`118,400 B` @ `32 kHz`), `combat_impact_env_concrete.wav` (`50,880 B` @ `24 kHz`), `combat_impact_ground_dirt.wav` (`23,040 B` @ `24 kHz`), `combat_impact_metal_01.wav` (`20,160 B` @ `24 kHz`), `combat_reload_latch.wav` (`38,400 B` @ `24 kHz`) → subtotal **`250,880 B` (`0.239 MiB`)**.
+  - `IF-013 / v0.24` (1 CC0 clip, `PENDING` listening review): `combat_tank_explosion.wav` (`153,600 B` @ `24 kHz`, `3.20 s`) → `CombatAudioBank` total **`404,480 B` (`0.386 MiB`)**.
+- **Exact Cumulative Audio Memory vs `4.000 MiB` Cap:**
+  - Abrams runtime bank (`uniqueAudioClipRuntimeBytes`, 9 `DecompressOnLoad` + 5 `CompressedInMemory` Vorbis): `1,601,608 B` (`1.527 MiB`).
+  - Cumulative runtime RAM (`Abrams` + `Combat/Destruction` decoded PCM): **`2,006,088 B` (`1.913 MiB`)** — well below **`4.000 MiB`**.
+  - Worst-case all-20-clips-uncompressed PCM upper bound (if the 5 `CompressedInMemory` Vorbis clips were decoded simultaneously): `3,807,162 B` (`3.631 MiB` < `4.000 MiB`).
+- **VFX Pools (bounded inside global `500`-particle cap):** `CombatVfxPool` (`8` muzzle + `12` impact slots, `64`-entry dedupe) and `DestructionVfxPool` (`4` simultaneous wreck slots, `210`-particle sub-budget, selective `2048×1024`/`2048×2048` Mirza Beig flipbooks, Stage A–D lifecycle, URP `Particles/Unlit` transparent/additive). See [IF-012.md](releases/IF-012.md), [IF-013.md](releases/IF-013.md), and [IF-013-VFX-PACKAGE-EVALUATION.md](asset-prep/IF-013-VFX-PACKAGE-EVALUATION.md).

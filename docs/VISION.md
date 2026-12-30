@@ -1,3 +1,5 @@
+> **Historical Phase 1 Document (Superseded for current direction).** The canonical product vision is now [docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/01-Product/PRODUCT_VISION.md](Blueprint/IronFrontier-Master-Blueprint-v1.0/01-Product/PRODUCT_VISION.md) (Bangladesh-first fictionalized world, PC-first / mobile-later strategy). Retained below as historical record.
+
 # Product vision
 IronFrontier is an original realistic third-person tank combat game inspired by the genre, not a clone of any copyrighted game. One solo developer uses Antigravity Gemini for implementation and ChatGPT for planning. Desktop targets: macOS and Windows. Long-term: small tactical maps, 5 vs 5 online and offline battles with AI. Prioritize tank handling, readability, coherent visuals, sound, cover, replayability and performance. No copied maps, branding, UI, extracted assets or audio.
 

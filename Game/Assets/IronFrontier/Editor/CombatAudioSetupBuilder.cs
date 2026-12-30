@@ -13,7 +13,9 @@ namespace IronFrontier.Editor
     public static class CombatAudioSetupBuilder
     {
         public const string CombatAudioDir = "Assets/IronFrontier/Audio/Combat";
+        public const string DestructionVfxDir = "Assets/IronFrontier/VFX/Destruction";
         public const string BankAssetPath = "Assets/IronFrontier/Resources/CombatAudioBank.asset";
+        public const string VfxAssetsResourcePath = "Assets/IronFrontier/Resources/DestructionVfxAssets.asset";
 
         [MenuItem("IronFrontier/Combat/Build Combat Audio Bank (IF-012 Stage B)")]
         public static void BuildAndValidate()
@@ -23,6 +25,11 @@ namespace IronFrontier.Editor
             ConfigureImporter(CombatAudioDir + "/combat_impact_metal_01.wav", AudioCompressionFormat.PCM, 1.0f, 24000);
             ConfigureImporter(CombatAudioDir + "/combat_impact_ground_dirt.wav", AudioCompressionFormat.PCM, 1.0f, 24000);
             ConfigureImporter(CombatAudioDir + "/combat_impact_env_concrete.wav", AudioCompressionFormat.Vorbis, 0.70f, 24000);
+            ConfigureImporter(CombatAudioDir + "/combat_tank_explosion.wav", AudioCompressionFormat.Vorbis, 0.76f, 24000);
+
+            ConfigureTextureImporter(DestructionVfxDir + "/destruction_explosion_01.png", 2048);
+            ConfigureTextureImporter(DestructionVfxDir + "/destruction_explosion_02.png", 2048);
+            ConfigureTextureImporter(DestructionVfxDir + "/destruction_smoke_8x16.png", 2048);
 
             AssetDatabase.Refresh();
             Directory.CreateDirectory(Path.GetDirectoryName(BankAssetPath) ?? "Assets/IronFrontier/Resources");
@@ -39,12 +46,25 @@ namespace IronFrontier.Editor
             bank.impactMetal = LoadClip(CombatAudioDir + "/combat_impact_metal_01.wav");
             bank.impactGround = LoadClip(CombatAudioDir + "/combat_impact_ground_dirt.wav");
             bank.impactEnvironment = LoadClip(CombatAudioDir + "/combat_impact_env_concrete.wav");
+            bank.tankExplosion = LoadClip(CombatAudioDir + "/combat_tank_explosion.wav");
 
             EditorUtility.SetDirty(bank);
+
+            var vfxAssets = AssetDatabase.LoadAssetAtPath<DestructionVfxAssets>(VfxAssetsResourcePath);
+            if (vfxAssets == null)
+            {
+                vfxAssets = ScriptableObject.CreateInstance<DestructionVfxAssets>();
+                AssetDatabase.CreateAsset(vfxAssets, VfxAssetsResourcePath);
+            }
+            vfxAssets.explosionFlipbook01 = AssetDatabase.LoadAssetAtPath<Texture2D>(DestructionVfxDir + "/destruction_explosion_01.png");
+            vfxAssets.explosionFlipbook02 = AssetDatabase.LoadAssetAtPath<Texture2D>(DestructionVfxDir + "/destruction_explosion_02.png");
+            vfxAssets.smokeFlipbook8x16 = AssetDatabase.LoadAssetAtPath<Texture2D>(DestructionVfxDir + "/destruction_smoke_8x16.png");
+            EditorUtility.SetDirty(vfxAssets);
+
             AssetDatabase.SaveAssets();
 
             long totalRuntimeBytes = 0;
-            AudioClip[] all = { bank.fireMain, bank.reloadLatch, bank.impactMetal, bank.impactGround, bank.impactEnvironment };
+            AudioClip[] all = { bank.fireMain, bank.reloadLatch, bank.impactMetal, bank.impactGround, bank.impactEnvironment, bank.tankExplosion };
             foreach (AudioClip c in all)
             {
                 if (c == null) continue;
@@ -73,6 +93,22 @@ namespace IronFrontier.Editor
             settings.sampleRateOverride = (uint)sampleRate;
             importer.defaultSampleSettings = settings;
             importer.SaveAndReimport();
+        }
+
+        private static void ConfigureTextureImporter(string path, int maxSize)
+        {
+            if (!File.Exists(path)) return;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti == null) return;
+            ti.textureType = TextureImporterType.Default;
+            ti.sRGBTexture = true;
+            ti.alphaIsTransparency = true;
+            ti.mipmapEnabled = true;
+            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.maxTextureSize = maxSize;
+            ti.textureCompression = TextureImporterCompression.Compressed;
+            ti.SaveAndReimport();
         }
 
         private static AudioClip LoadClip(string path)

@@ -1,3 +1,5 @@
+> **Historical Phase 1 Document (Superseded for current quality standards).** Canonical quality gates (`G01–G10`), gameplay standards, performance targets, regression catalog, and evidence rules are now maintained in [docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/02-Quality/](Blueprint/IronFrontier-Master-Blueprint-v1.0/02-Quality/QUALITY_GATES.md) and [04-Testing/](Blueprint/IronFrontier-Master-Blueprint-v1.0/04-Testing/AUTOMATED_QA_STRATEGY.md). Retained below as historical record.
+
 # Quality and release gates
 Every milestone: zero new compiler errors, zero unhandled exceptions in tested scenarios, no missing references, relevant tests pass, clean reproducible setup, no unauthorized packages/assets, and documented residual risks. Log warnings and justify any accepted warning; do not conceal them. Track test result by platform, editor version, date and command. A successful cross-build does not equal runtime verification. Missing Windows hardware or build support is BLOCKED until tested, never assumed.
 

@@ -1,3 +1,5 @@
+> **Historical Phase 3 Kickoff Snapshot (2026-12-28).** Forward planning is now canonically maintained in [MASTER_ROADMAP.md](Blueprint/IronFrontier-Master-Blueprint-v1.0/01-Product/MASTER_ROADMAP.md) and live progress in [STATUS.md](STATUS.md) / [ROADMAP.md](ROADMAP.md). `IF-010`–`IF-012` have since closed (`v0.18.4`–`v0.22`); `IF-013 / v0.24` is in engineering closeout prep. Preserved below for `ADR-014`–`ADR-017` approval provenance.
+
 # IronFrontier — Phase 3 Blueprint: Combat and Feedback *(Approved With Amendments)*
 
 Status: **Approved with amendments (2026-12-28) — `IF-010 / v0.18` authorized; `IF-011`–`IF-015` require separate approval**  

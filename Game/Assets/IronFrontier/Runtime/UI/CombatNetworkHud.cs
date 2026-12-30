@@ -80,6 +80,10 @@ namespace IronFrontier.UI
         private float _smoothedScale = 1f;
         private float _smoothedAngleDeg;
         private bool _f9Open;
+        private GameObject _spectatorBannerRoot;
+        private Text _spectatorBannerText;
+        private Text _spectatorSubText;
+        public bool IsSpectatorBannerVisible => _spectatorBannerRoot != null && _spectatorBannerRoot.activeSelf;
         public AimDispersionSimulator DispersionSimulator => _dispersionSim;
         private struct OverheadSlot
         {
@@ -136,6 +140,50 @@ namespace IronFrontier.UI
             if (distanceText != null) distanceText.gameObject.SetActive(false);
             if (f9DiagPanel != null) f9DiagPanel.SetActive(false);
             CreateOverheadBarPool();
+            CreateSpectatorBanner();
+        }
+
+        private void CreateSpectatorBanner()
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _spectatorBannerRoot = new GameObject("SpectatorBanner", typeof(RectTransform), typeof(Image));
+            _spectatorBannerRoot.transform.SetParent(transform, false);
+            var bg = _spectatorBannerRoot.GetComponent<Image>();
+            bg.color = new Color(0.05f, 0.07f, 0.10f, 0.76f);
+            bg.raycastTarget = false;
+            var rt = bg.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -24f);
+            rt.sizeDelta = new Vector2(440f, 58f);
+
+            var titleGo = new GameObject("Title", typeof(RectTransform), typeof(Text));
+            titleGo.transform.SetParent(_spectatorBannerRoot.transform, false);
+            _spectatorBannerText = titleGo.GetComponent<Text>();
+            _spectatorBannerText.font = font;
+            _spectatorBannerText.fontSize = 16;
+            _spectatorBannerText.fontStyle = FontStyle.Bold;
+            _spectatorBannerText.alignment = TextAnchor.MiddleCenter;
+            _spectatorBannerText.color = new Color(0.98f, 0.80f, 0.34f, 0.98f);
+            _spectatorBannerText.raycastTarget = false;
+            var trt = _spectatorBannerText.rectTransform;
+            trt.anchorMin = new Vector2(0f, 0.5f); trt.anchorMax = new Vector2(1f, 1f);
+            trt.offsetMin = new Vector2(12f, 0f); trt.offsetMax = new Vector2(-12f, -4f);
+
+            var subGo = new GameObject("Sub", typeof(RectTransform), typeof(Text));
+            subGo.transform.SetParent(_spectatorBannerRoot.transform, false);
+            _spectatorSubText = subGo.GetComponent<Text>();
+            _spectatorSubText.font = font;
+            _spectatorSubText.fontSize = 13;
+            _spectatorSubText.alignment = TextAnchor.MiddleCenter;
+            _spectatorSubText.color = new Color(0.92f, 0.95f, 0.98f, 0.92f);
+            _spectatorSubText.raycastTarget = false;
+            var srt = _spectatorSubText.rectTransform;
+            srt.anchorMin = new Vector2(0f, 0f); srt.anchorMax = new Vector2(1f, 0.5f);
+            srt.offsetMin = new Vector2(12f, 4f); srt.offsetMax = new Vector2(-12f, 0f);
+
+            _spectatorBannerRoot.SetActive(false);
         }
 
         private void CreateOverheadBarPool()
@@ -222,6 +270,35 @@ namespace IronFrontier.UI
             if (local == null) return;
 
             if (_cam == null && aimCamera != null) _cam = aimCamera.GetComponent<Camera>();
+            bool spectating = local.IsDisplayDestroyedOrRespawning || (session != null && session.IsLocalSpectating);
+            if (_spectatorBannerRoot != null && _spectatorBannerRoot.activeSelf != spectating)
+            {
+                _spectatorBannerRoot.SetActive(spectating);
+            }
+            if (spectating)
+            {
+                if (desiredCenterRoot != null && desiredCenterRoot.gameObject.activeSelf) desiredCenterRoot.gameObject.SetActive(false);
+                if (barrelRingRoot != null && barrelRingRoot.gameObject.activeSelf) barrelRingRoot.gameObject.SetActive(false);
+                if (reloadBacking != null && reloadBacking.gameObject.activeSelf) reloadBacking.gameObject.SetActive(false);
+                if (reloadText != null && reloadText.gameObject.activeSelf) reloadText.gameObject.SetActive(false);
+                if (distanceBacking != null && distanceBacking.gameObject.activeSelf) distanceBacking.gameObject.SetActive(false);
+                if (distanceText != null && distanceText.gameObject.activeSelf) distanceText.gameObject.SetActive(false);
+                if (_spectatorBannerText != null && session != null)
+                {
+                    _spectatorBannerText.text = $"SPECTATING · {session.GetSpectatedTargetLabel()}";
+                }
+                if (_spectatorSubText != null && session != null)
+                {
+                    string timer = session.ActiveRespawnPolicy.respawnEnabled
+                        ? (local.DisplayRespawnRemainingSec > 0.05f ? $"RESPAWN IN {local.DisplayRespawnRemainingSec:F1} s" : "WAITING FOR CLEAR SPAWN...")
+                        : "ELIMINATED — WAITING FOR ROUND";
+                    _spectatorSubText.text = $"[Q / E] Switch Target   ·   {timer}";
+                }
+                return;
+            }
+            if (desiredCenterRoot != null && !desiredCenterRoot.gameObject.activeSelf) desiredCenterRoot.gameObject.SetActive(true);
+            if (barrelRingRoot != null && !barrelRingRoot.gameObject.activeSelf) barrelRingRoot.gameObject.SetActive(true);
+
             TrackedNetworkVehicleAuthority tv = local.VehicleAuthority;
             float dt = Mathf.Max(0.001f, Time.unscaledDeltaTime);
             float smooth = 1f - Mathf.Exp(-14f * dt);

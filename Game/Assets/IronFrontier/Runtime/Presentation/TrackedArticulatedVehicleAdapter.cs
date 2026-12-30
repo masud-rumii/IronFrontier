@@ -58,6 +58,20 @@ namespace IronFrontier.Presentation
         private ulong _selfId = 1;
         private AbramsHandlingPreset _activePreset = AbramsHandlingPreset.AgileC;
         private System.Func<Collider, bool> _nonObstructingTargetFilter;
+        private bool _combatLockout;
+        public bool IsCombatLockedOut => _combatLockout;
+
+        public void SetCombatLockout(bool locked)
+        {
+            _combatLockout = locked;
+            if (locked && _authority != null)
+            {
+                _authority.ClearDriveKeepAim(_commandSequence);
+            }
+            if (audioRig != null) audioRig.SetEnginePowered(!locked);
+            if (vfxRig != null) vfxRig.SetEngineActive(!locked);
+            if (locked && visualRig != null) visualRig.ResetBarrelRecoil();
+        }
 #if !UNITY_EDITOR
         private string _cliCapturePath;
         private float _cliQuitAfterSec = -1f;
@@ -298,6 +312,14 @@ namespace IronFrontier.Presentation
                 _authority.ResetAccumulator();
                 _authority.ClearDriveKeepAim(_commandSequence);
                 UpdateBarrelObstructionRay();
+                return;
+            }
+
+            if (_combatLockout)
+            {
+                _authority.ClearDriveKeepAim(_commandSequence);
+                _authority.Advance(Time.deltaTime, _selfId, _dynamicOthers);
+                SyncPresentation(Time.deltaTime, immediate: false, alpha: _authority.InterpolationAlpha);
                 return;
             }
 

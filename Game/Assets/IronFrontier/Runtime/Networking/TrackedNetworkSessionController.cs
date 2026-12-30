@@ -244,6 +244,113 @@ namespace IronFrontier.Networking
             spawnYawDegrees = yawDegrees;
         }
 
+        /// <summary>
+        /// Selects an unobstructed, non-overlapping respawn pose for an existing vehicle entity.
+        /// Returns false when every configured and fallback slot is occupied (never spawns inside tanks/walls).
+        /// </summary>
+        public bool TrySelectSafeRespawnPosition(
+            TrackedNetworkVehicleAuthority selfVeh,
+            LayerMask obstacleMask,
+            out Vector3 spawnPos,
+            out float spawnYaw)
+        {
+            spawnPos = Vector3.zero;
+            spawnYaw = 0f;
+            if (spawnPositions == null || spawnPositions.Length == 0) return false;
+
+            VehicleSimulationConfig cfg = selfVeh != null && selfVeh.VehicleProfile != null
+                ? selfVeh.VehicleProfile.ToFootprintConfig()
+                : GetConfiguredFootprintConfig();
+            ulong selfId = selfVeh != null ? selfVeh.NetworkObjectId : 0UL;
+            Vector3 boxHalf = new Vector3(cfg.footprintHalfWidth, cfg.collisionBoxHalfHeight, cfg.footprintHalfLength);
+
+            int startIdx = _nextSpawnIndex % spawnPositions.Length;
+            _nextSpawnIndex++;
+
+            // 1. Check configured spawn points first.
+            for (int k = 0; k < spawnPositions.Length; k++)
+            {
+                int idx = (startIdx + k) % spawnPositions.Length;
+                Vector3 candidate = spawnPositions[idx];
+                float yaw = spawnYawDegrees != null && idx < spawnYawDegrees.Length ? spawnYawDegrees[idx] : 0f;
+                if (TryResolveRespawnPose(candidate, yaw, selfId, cfg, boxHalf, obstacleMask, out Vector3 snapped))
+                {
+                    spawnPos = snapped;
+                    spawnYaw = yaw;
+                    return true;
+                }
+            }
+
+            // 2. Fallback ring around first spawn point.
+            Vector3 anchor = spawnPositions[0];
+            for (int r = 1; r <= 3; r++)
+            {
+                float radius = r * 12f;
+                for (int a = 0; a < 8; a++)
+                {
+                    float rad = (a * 45f) * Mathf.Deg2Rad;
+                    Vector3 candidate = anchor + new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
+                    if (TryResolveRespawnPose(candidate, 0f, selfId, cfg, boxHalf, obstacleMask, out Vector3 snapped))
+                    {
+                        spawnPos = snapped;
+                        spawnYaw = 0f;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Environment-only obstacle layer mask (excludes Terrain layer 8 and Vehicle layer 10 so
+        /// sloped terrain never causes false spawn rejection; vehicle overlap is checked via exact SAT).
+        /// </summary>
+        public const int EnvironmentObstacleLayerMask = 1 << 9;
+        public const int GroundRaycastLayerMask = 1 << 8; // Terrain ground only (never snap respawn onto obstacle roofs)
+
+        public static bool IsRespawnEnvironmentBoxClear(Vector3 groundPos, float yaw, Vector3 boxHalf, int rawObstacleMask)
+        {
+            int envOnlyMask = rawObstacleMask & EnvironmentObstacleLayerMask;
+            if (envOnlyMask == 0) return true;
+            return !Physics.CheckBox(groundPos + Vector3.up * (boxHalf.y + 0.35f), boxHalf, Quaternion.Euler(0f, yaw, 0f), envOnlyMask, QueryTriggerInteraction.Ignore);
+        }
+
+        private bool IsRespawnPoseClear(
+            Vector3 candidate,
+            float yaw,
+            ulong selfId,
+            VehicleSimulationConfig cfg,
+            Vector3 boxHalf,
+            LayerMask obstacleMask)
+        {
+            return TryResolveRespawnPose(candidate, yaw, selfId, cfg, boxHalf, obstacleMask, out _);
+        }
+
+        private bool TryResolveRespawnPose(
+            Vector3 candidate,
+            float yaw,
+            ulong selfId,
+            VehicleSimulationConfig cfg,
+            Vector3 boxHalf,
+            LayerMask obstacleMask,
+            out Vector3 groundSnapped)
+        {
+            groundSnapped = candidate;
+            if (Physics.Raycast(candidate + Vector3.up * 25f, Vector3.down, out RaycastHit hit, 60f, GroundRaycastLayerMask, QueryTriggerInteraction.Ignore))
+            {
+                groundSnapped = hit.point;
+            }
+            var fp = VehicleFootprint.FromPose(selfId, groundSnapped, yaw, cfg);
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                TrackedNetworkVehicleAuthority other = _vehicles[i];
+                if (other == null || other.NetworkObjectId == selfId) continue;
+                if (VehicleFootprintCollision.TryComputeOverlap(fp, other.GetAuthoritativeFootprint(), cfg.collisionSkin + 0.5f, out _, out _))
+                    return false;
+            }
+            return IsRespawnEnvironmentBoxClear(groundSnapped, yaw, boxHalf, obstacleMask.value);
+        }
+
         private VehicleSimulationConfig GetConfiguredFootprintConfig()
         {
             if (networkManager != null && networkManager.NetworkConfig != null && networkManager.NetworkConfig.PlayerPrefab != null)

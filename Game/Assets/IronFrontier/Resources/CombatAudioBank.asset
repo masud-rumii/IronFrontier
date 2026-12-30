@@ -17,3 +17,4 @@ MonoBehaviour:
   impactMetal: {fileID: 8300000, guid: 56adc509b818d401a9075e205f8cdb8e, type: 3}
   impactGround: {fileID: 8300000, guid: b26ad4c291b38480cbdb5ead60ab5ee7, type: 3}
   impactEnvironment: {fileID: 8300000, guid: 60193826904044b0b924cc31dd79eb65, type: 3}
+  tankExplosion: {fileID: 8300000, guid: 9af2f9ec6159c47b1bc59fea26e93829, type: 3}

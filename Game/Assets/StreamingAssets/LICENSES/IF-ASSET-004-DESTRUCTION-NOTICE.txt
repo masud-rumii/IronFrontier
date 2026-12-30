@@ -1,0 +1,17 @@
+IronFrontier — IF-ASSET-004 / IF-ASSET-005 Destruction Assets Notice (IF-013 / v0.24)
+====================================================================================
+
+1. Tank Explosion — unfa (Freesound 231765)
+   Source: https://freesound.org/people/unfa/sounds/231765/
+   Original file: 231765__unfa__tank-explosion.flac (SHA-256: a9d456b74bc095406fccb75dfd08de8d66fe0582e4a15c3c57deaf5c2d864d15)
+   License: CC0 1.0 Universal (Public Domain Dedication). Attribution optional, included for provenance.
+   Modifications: Downsampled 192 kHz 24-bit stereo -> 44.1 kHz 16-bit mono WAV, trimmed to 3.20 s,
+   DC removed, 28 Hz HPF, soft-limited, normalized to -1.5 dBFS peak -> combat_tank_explosion.wav.
+
+2. Cinematic Explosions FREE — Mirza Beig (Unity Asset Store #257086)
+   Source: https://assetstore.unity.com/packages/vfx/particles/fire-explosions/cinematic-explosions-free-257086
+   Original package SHA-256: 2d1757133cb0c1d3ecf87242be7e1873262678f4b71bd8d435ddcc5bd8a355d9
+   License: Standard Unity Asset Store EULA. Raw package kept gitignored under IronFrontier-Assets/VFX/Original/;
+   not redistributed outside compiled game builds.
+   Selective integration: ONLY 3 downsampled flipbook textures extracted (Explosion FREE 1/2 @ 2048x1024 16x8,
+   Smoke1_Render All_8x16 @ 2048x2048 8x16); zero demo scenes, scripts, Cinemachine, or 8K maps imported.

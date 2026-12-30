@@ -35,10 +35,13 @@ namespace IronFrontier.Presentation
         private readonly List<TrackedVehicleVfxRig> _vfxRigs = new List<TrackedVehicleVfxRig>(16);
         private readonly List<float> _rigScores = new List<float>(16);
         private CombatVfxPool _combatVfxPool;
+        private DestructionVfxPool _destructionVfxPool;
         private CombatAudioCoordinator _combatAudioCoordinator;
 
         public void RegisterCombatVfxPool(CombatVfxPool pool) => _combatVfxPool = pool;
         public void UnregisterCombatVfxPool(CombatVfxPool pool) { if (_combatVfxPool == pool) _combatVfxPool = null; }
+        public void RegisterDestructionVfxPool(DestructionVfxPool pool) => _destructionVfxPool = pool;
+        public void UnregisterDestructionVfxPool(DestructionVfxPool pool) { if (_destructionVfxPool == pool) _destructionVfxPool = null; }
         public void RegisterCombatAudioCoordinator(CombatAudioCoordinator coord) => _combatAudioCoordinator = coord;
         public void UnregisterCombatAudioCoordinator(CombatAudioCoordinator coord) { if (_combatAudioCoordinator == coord) _combatAudioCoordinator = null; }
         private float _priorityTimer;
@@ -420,7 +423,8 @@ namespace IronFrontier.Presentation
                 total += rig.ActiveParticleCount;
             }
             int combatParts = _combatVfxPool != null ? _combatVfxPool.ActiveParticleCount : 0;
-            ActiveParticleCount = total + combatParts;
+            int destParts = _destructionVfxPool != null ? _destructionVfxPool.ActiveParticleCount : 0;
+            ActiveParticleCount = total + combatParts + destParts;
         }
 
         private void OnDisable()

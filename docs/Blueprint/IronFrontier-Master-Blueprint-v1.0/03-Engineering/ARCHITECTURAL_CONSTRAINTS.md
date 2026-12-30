@@ -1,0 +1,12 @@
+# Architectural constraints and preserved behaviour
+Existing reported architecture: Unity 6 URP; authoritative tracked simulation at 60 Hz; accepted Agile C handling; existing custom VehicleContactResolver (controlled pushing, no contact damage). Verify against repository and ADRs before edits. Do not change frozen DTOs or authority rules without explicit architectural approval. Historical vehicle DTO sizes reported 21/61 bytes; combat intent/shot/hit/health 10/28/32/20 bytes respectively. These are audit references, not new protocol requirements. Use actual source as technical evidence and escalate conflicts.
+
+## Separation
+- Input -> validated authority -> gameplay state -> versioned/idempotent presentation events. Presentation never mutates gameplay authority. Camera shake, sounds, dust, debris, recoil and cosmetic surface feedback do not change damage or aim authority.
+- Reuse TrackedVehicleVisualRig, TrackedAimCameraController, CombatPresentationProfile, CombatVfxPool, CombatAudioCoordinator and existing network/session paths where present. Avoid competing pools or duplicated offline/online code.
+- Lifecycle states Active/Neutralized/Destroyed/Respawning as authorized for IF-013; verify actual implementation. Respawn policy separate from vehicle state, training timed recovery and competitive elimination future. Dedup across entity identity, generation/epoch and event ID; reject stale events; no replay on reconnect of expired effects.
+- Single AudioListener per process; global voice/particle limits coordinated across systems. Reset, disconnect, scene teardown and respawn release effects and restore state. Do not expose debug paths to production network or allow test bypasses in release.
+- Engineering sandbox remains unchanged; separate scene/preset for presentation. Preserve existing default launch until explicit change approval. Future AI consumes same validated game input abstractions.
+
+## Change control
+Material changes: authority/tick or wire formats, gameplay balance or handling, persistent storage, default launch, engine/package upgrades, external services, new paid dependencies, increased budgets or reduction of core standards. Present alternatives, risks, migration/rollback, test impact and request approval. Ordinary implementation details within scope autonomous. Prefer isolated reversible commits, repeatable import scripts, documented settings, and stable paths; never delete earlier accepted builds or rewrite history.

@@ -37,9 +37,15 @@ namespace IronFrontier.Presentation
         [SerializeField] private TrainingTargetPractice[] targets;
         [SerializeField] private LayerMask projectileHitMask = (1 << 8) | (1 << 9) | (1 << 10);
 
-        [Header("Abstract Weapon & Damage Config")]
+        [Header("Abstract Weapon, Damage & Lifecycle Config")]
         [SerializeField] private WeaponProfile weaponProfile = new WeaponProfile();
         [SerializeField] private DamageProfile damageProfile = new DamageProfile();
+        [SerializeField] private RespawnPolicy respawnPolicy = RespawnPolicy.CreateTrainingDefault();
+        [SerializeField] private LayerMask respawnObstacleMask = 1 << 9; // Environment obstacles only (not Terrain layer 8)
+        [SerializeField] private LayerMask respawnGroundMask = 1 << 8; // Terrain ground only (never snap onto obstacle roofs)
+        [SerializeField] private Vector3[] respawnPositions;
+        [SerializeField] private float[] respawnYawDegrees;
+        [SerializeField] private Transform[] spectatorVehicles;
 
         private readonly List<CombatHitEvent> _stepEvents = new List<CombatHitEvent>(16);
         private readonly Stopwatch _simWatch = new Stopwatch();
@@ -79,6 +85,31 @@ namespace IronFrontier.Presentation
         private float _cliSpawnZ = float.NaN;
         private float _cliAimYaw = float.NaN;
         private float _cliAimPitch = float.NaN;
+        private float _cliKillPlayerAtSec = -1f;
+        private bool _cliKillPlayerDone;
+        private float _cliRespawnDelayOverride = -1f;
+        private string _cliCapture2Path;
+        private float _cliCapture2AtSec = -1f;
+        private bool _cliShot2Done;
+        private string _cliCapture3Path;
+        private float _cliCapture3AtSec = -1f;
+        private bool _cliShot3Done;
+        private string _cliStatusOutPath;
+        private bool _cliStatusWritten;
+        private string _cliNvMode;
+        private float _cliBurnOverride = -1f;
+        private bool _cliNvStageDone1, _cliNvStageDone2, _cliNvStageDone3, _cliNvStageDone4;
+        private bool _cliDeferredConfirmed;
+        private bool _cliQeSafeVerified;
+        private bool _cliTargetLossFallbackOk;
+        private bool _cliF5ResetOk;
+        private int _cliPeakParticles, _cliPeakSlots, _cliPeakLights, _cliPeakVoices;
+        private int _cliPostC1Slots = -1, _cliPostC1Particles = -1, _cliPostC1Lights = -1;
+        private int _cliPostC2Slots = -1, _cliPostC2Particles = -1, _cliPostC2Lights = -1;
+        private long _cliRssStart, _cliRssAfterC1, _cliRssAfterC2, _cliRssEnd;
+        private readonly List<float> _cliNvFrameMs = new List<float>(4096);
+        private GameObject[] _cliTempBlockers;
+        private GameObject[] _cliTempDummies;
         private float _cliElapsed;
         private bool _cliShotDone;
 #endif
@@ -174,6 +205,8 @@ namespace IronFrontier.Presentation
             }
             if (_combatVfxPool == null) _combatVfxPool = CombatVfxPool.FindOrCreateInScene();
             _combatVfxPool.Initialize();
+            if (_destructionVfxPool == null) _destructionVfxPool = DestructionVfxPool.FindOrCreateInScene();
+            _destructionVfxPool.Initialize();
             if (_combatAudio == null) _combatAudio = CombatAudioCoordinator.FindOrCreateInScene();
             _combatAudio.Initialize();
             if (_aimCam == null) _aimCam = FindAnyObjectByType<TrackedAimCameraController>();
@@ -196,6 +229,12 @@ namespace IronFrontier.Presentation
             {
                 vehicleAdapter.SetNonObstructingTargetFilter(IsTargetCollider);
             }
+            _playerLifecycle.SetPolicy(ActiveRespawnPolicy);
+            _playerLifecycle.ForceResetActive();
+            _hullTintRenderers = null;
+            _offlineNeutralizedVisual = false;
+            _isOfflineSpectating = false;
+            _spectateTargetId = 0;
             _initialized = true;
         }
 
@@ -243,6 +282,30 @@ namespace IronFrontier.Presentation
                     else if (args[i] == "-ironfrontier-combat-spawn-z" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliSpawnZ);
                     else if (args[i] == "-ironfrontier-combat-aim-yaw" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliAimYaw);
                     else if (args[i] == "-ironfrontier-combat-aim-pitch" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliAimPitch);
+                    else if (args[i] == "-ironfrontier-combat-kill-player-at" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliKillPlayerAtSec);
+                    else if (args[i] == "-ironfrontier-combat-respawn-delay" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliRespawnDelayOverride);
+                    else if (args[i] == "-ironfrontier-combat-capture-2" && i + 1 < args.Length) _cliCapture2Path = args[++i];
+                    else if (args[i] == "-ironfrontier-combat-capture-2-at" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliCapture2AtSec);
+                    else if (args[i] == "-ironfrontier-combat-capture-3" && i + 1 < args.Length) _cliCapture3Path = args[++i];
+                    else if (args[i] == "-ironfrontier-combat-capture-3-at" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliCapture3AtSec);
+                    else if (args[i] == "-ironfrontier-combat-status-out" && i + 1 < args.Length) _cliStatusOutPath = args[++i];
+                    else if (args[i] == "-ironfrontier-combat-nv-mode" && i + 1 < args.Length) _cliNvMode = args[++i];
+                    else if (args[i] == "-ironfrontier-combat-burn-override" && i + 1 < args.Length) float.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _cliBurnOverride);
+                }
+                if (_cliBurnOverride > 0f)
+                {
+                    var bp = ActiveRespawnPolicy;
+                    bp.burningWreckDurationSeconds = _cliBurnOverride;
+                    bp.extinguishedSmokeTailSeconds = 0.6f;
+                    bp.respawnDelaySeconds = Mathf.Max(bp.respawnDelaySeconds, _cliBurnOverride + 5.0f);
+                    SetRespawnPolicy(bp);
+                }
+                if (_cliRespawnDelayOverride > 0f)
+                {
+                    var p = ActiveRespawnPolicy;
+                    p.respawnEnabled = true;
+                    p.respawnDelaySeconds = _cliRespawnDelayOverride;
+                    SetRespawnPolicy(p);
                 }
                 if ((_cliCloseTarget || !float.IsNaN(_cliSpawnZ)) && vehicleAdapter != null && vehicleAdapter.Authority != null)
                 {
@@ -270,7 +333,7 @@ namespace IronFrontier.Presentation
                         }
                     }
                 }
-                if (!string.IsNullOrEmpty(_cliCapturePath) || !string.IsNullOrEmpty(_cliReloadSeqDir) || _cliQuitAfterSec > 0f || _cliGunner || _cliCloseTarget || _cliMoveFwd || !float.IsNaN(_cliSpawnZ) || !float.IsNaN(_cliAimYaw))
+                if (!string.IsNullOrEmpty(_cliCapturePath) || !string.IsNullOrEmpty(_cliReloadSeqDir) || !string.IsNullOrEmpty(_cliCapture2Path) || !string.IsNullOrEmpty(_cliCapture3Path) || !string.IsNullOrEmpty(_cliStatusOutPath) || !string.IsNullOrEmpty(_cliNvMode) || _cliKillPlayerAtSec > 0f || _cliQuitAfterSec > 0f || _cliGunner || _cliCloseTarget || _cliMoveFwd || !float.IsNaN(_cliSpawnZ) || !float.IsNaN(_cliAimYaw))
                 {
                     Application.runInBackground = true;
                 }
@@ -278,12 +341,62 @@ namespace IronFrontier.Presentation
 #endif
         }
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly Color NeutralizedTint = new Color(0.24f, 0.25f, 0.27f, 1f);
+
         private CombatVfxPool _combatVfxPool;
+        private DestructionVfxPool _destructionVfxPool;
         private CombatAudioCoordinator _combatAudio;
         private TrackedAimCameraController _aimCam;
         private bool _reloadCuePlayedForCycle;
+        private readonly VehicleLifecycleStateMachine _playerLifecycle = new VehicleLifecycleStateMachine();
+        private readonly List<SpectatorCandidate> _spectatorCandidates = new List<SpectatorCandidate>(8);
+        private MeshRenderer[] _hullTintRenderers;
+        private MaterialPropertyBlock _neutralizedMpb;
+        private bool _offlineNeutralizedVisual;
+        private bool _isOfflineSpectating;
+        private ulong _spectateTargetId;
+        private int _offlineRespawnCount;
+        private int _offlineSpectatorSwitches;
+        private int _offlineSpawnCursor;
         public CombatVfxPool CombatVfxPool => _combatVfxPool;
+        public DestructionVfxPool DestructionVfxPool => _destructionVfxPool;
         public CombatAudioCoordinator CombatAudio => _combatAudio;
+        public VehicleLifecycleStateMachine PlayerLifecycle => _playerLifecycle;
+        public RespawnPolicy ActiveRespawnPolicy => respawnPolicy ?? (respawnPolicy = RespawnPolicy.CreateTrainingDefault());
+        public bool IsOfflineSpectating => _isOfflineSpectating;
+        public ulong OfflineSpectateTargetId => _spectateTargetId;
+        public int OfflineRespawnCount => _offlineRespawnCount;
+        public int OfflineSpectatorSwitches => _offlineSpectatorSwitches;
+
+        public void SetRespawnPolicy(RespawnPolicy policy)
+        {
+            respawnPolicy = policy ?? RespawnPolicy.CreateTrainingDefault();
+            _playerLifecycle.SetPolicy(respawnPolicy);
+        }
+
+        public void SetOfflineRespawnPoints(Vector3[] positions, float[] yawDegrees)
+        {
+            respawnPositions = positions;
+            respawnYawDegrees = yawDegrees;
+        }
+
+        public void SetOfflineSpectatorVehicles(Transform[] vehicles)
+        {
+            spectatorVehicles = vehicles;
+        }
+
+        public string GetOfflineSpectatedLabel()
+        {
+            if (_spectateTargetId == 0) return "NO SURVIVING VEHICLES";
+            int idx = (int)_spectateTargetId - 2000;
+            if (spectatorVehicles != null && idx >= 0 && idx < spectatorVehicles.Length && spectatorVehicles[idx] != null)
+            {
+                return spectatorVehicles[idx].name;
+            }
+            return $"Vehicle {_spectateTargetId}";
+        }
 
         public void ResetTraining(bool resetVehicle = true)
         {
@@ -312,9 +425,14 @@ namespace IronFrontier.Presentation
             _latchedFirePressed = false;
             if (visualPool != null) visualPool.ClearAll();
             if (_combatVfxPool != null) _combatVfxPool.ClearAll();
+            if (_destructionVfxPool != null) _destructionVfxPool.ClearAll();
             if (_combatAudio != null) _combatAudio.StopAll();
             if (vehicleAdapter != null && vehicleAdapter.VisualRig != null) vehicleAdapter.VisualRig.ResetBarrelRecoil();
             if (_aimCam != null) _aimCam.ClearFiringCameraKick();
+            _playerLifecycle.ForceResetActive();
+            ExitOfflineSpectatorMode();
+            ApplyOfflineNeutralizedVisual(false);
+            if (vehicleAdapter != null) vehicleAdapter.SetCombatLockout(false);
             _reloadCuePlayedForCycle = false;
             if (targets != null)
             {
@@ -330,14 +448,215 @@ namespace IronFrontier.Presentation
             TrainingResetCount++;
         }
 
+        private void EnterOfflineSpectatorMode()
+        {
+            _isOfflineSpectating = true;
+            _spectateTargetId = 0;
+            CycleOfflineSpectatorTarget(0);
+        }
+
+        public void ExitOfflineSpectatorMode()
+        {
+            if (!_isOfflineSpectating) return;
+            _isOfflineSpectating = false;
+            _spectateTargetId = 0;
+            if (vehicleAdapter != null && _aimCam != null)
+            {
+                _aimCam.BindVehicle(vehicleAdapter.CameraTarget, vehicleAdapter.TurretPivot, vehicleAdapter.transform);
+            }
+        }
+
+        public bool CycleOfflineSpectatorTarget(int stepOffset)
+        {
+            _spectatorCandidates.Clear();
+            if (spectatorVehicles != null)
+            {
+                for (int i = 0; i < spectatorVehicles.Length; i++)
+                {
+                    Transform t = spectatorVehicles[i];
+                    if (t == null || !t.gameObject.activeInHierarchy) continue;
+                    _spectatorCandidates.Add(new SpectatorCandidate(2000UL + (ulong)i, 1, isAliveAndActive: true, isConnected: true));
+                }
+            }
+            if (!SpectatorEligibility.TrySelectTarget(_spectatorCandidates, PlayerEntityId, 1, ActiveRespawnPolicy.allowSpectateEnemies, _spectateTargetId, stepOffset, out ulong chosen))
+            {
+                _spectateTargetId = 0;
+                return false;
+            }
+            if (chosen != _spectateTargetId)
+            {
+                _spectateTargetId = chosen;
+                _offlineSpectatorSwitches++;
+                int idx = (int)chosen - 2000;
+                if (spectatorVehicles != null && idx >= 0 && idx < spectatorVehicles.Length && spectatorVehicles[idx] != null && _aimCam != null)
+                {
+                    Transform target = spectatorVehicles[idx];
+                    _aimCam.BindVehicle(target, null, target);
+                }
+            }
+            return true;
+        }
+
+        private bool TrySelectOfflineSafeRespawn(out Vector3 spawnPos, out float spawnYaw)
+        {
+            spawnPos = vehicleAdapter != null ? vehicleAdapter.transform.position : Vector3.zero;
+            spawnYaw = 0f;
+            Vector3 basePos = vehicleAdapter != null ? vehicleAdapter.transform.position : new Vector3(0f, 0f, -180f);
+            Vector3[] candidates = (respawnPositions != null && respawnPositions.Length > 0)
+                ? respawnPositions
+                : new[] { new Vector3(0f, 0f, -180f), new Vector3(-12f, 0f, -180f), new Vector3(12f, 0f, -180f) };
+            Vector3 boxHalf = new Vector3(1.9f, 1.3f, 3.8f);
+
+            int start = _offlineSpawnCursor % candidates.Length;
+            _offlineSpawnCursor++;
+            for (int k = 0; k < candidates.Length; k++)
+            {
+                int idx = (start + k) % candidates.Length;
+                Vector3 c = candidates[idx];
+                float yaw = respawnYawDegrees != null && idx < respawnYawDegrees.Length ? respawnYawDegrees[idx] : 0f;
+                if (TrySnapGroundAndCheckClear(c, yaw, boxHalf, out Vector3 snapped))
+                {
+                    spawnPos = snapped;
+                    spawnYaw = yaw;
+                    return true;
+                }
+            }
+            Vector3 anchor = candidates[0];
+            for (int r = 1; r <= 3; r++)
+            {
+                float radius = r * 12f;
+                for (int a = 0; a < 8; a++)
+                {
+                    float rad = (a * 45f) * Mathf.Deg2Rad;
+                    Vector3 c = anchor + new Vector3(Mathf.Cos(rad) * radius, 0f, Mathf.Sin(rad) * radius);
+                    if (TrySnapGroundAndCheckClear(c, 0f, boxHalf, out Vector3 snapped))
+                    {
+                        spawnPos = snapped;
+                        spawnYaw = 0f;
+                        return true;
+                    }
+                }
+            }
+            spawnPos = basePos;
+            return false;
+        }
+
+        private bool TrySnapGroundAndCheckClear(Vector3 candidate, float yawDeg, Vector3 boxHalf, out Vector3 snappedPos)
+        {
+            snappedPos = candidate;
+            int terrainOnlyGroundMask = respawnGroundMask.value & (1 << 8);
+            if (terrainOnlyGroundMask != 0 && Physics.Raycast(candidate + Vector3.up * 25f, Vector3.down, out RaycastHit hit, 60f, terrainOnlyGroundMask, QueryTriggerInteraction.Ignore))
+            {
+                snappedPos = hit.point;
+            }
+            int envOnlyMask = respawnObstacleMask.value & ~(1 << 8) & ~(1 << 10);
+            if (envOnlyMask != 0 && Physics.CheckBox(snappedPos + Vector3.up * (boxHalf.y + 0.35f), boxHalf, Quaternion.Euler(0f, yawDeg, 0f), envOnlyMask, QueryTriggerInteraction.Ignore))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        public void CompleteOfflineRespawn(Vector3 spawnPos, float spawnYaw)
+        {
+            _playerLifecycle.CompleteRespawn();
+            _playerHealth?.Reset();
+            _weaponSim?.Reset();
+            _weaponSim?.SetDisabled(false);
+            _projectileSim?.Reset();
+            visualPool?.ClearAll();
+            _destructionVfxPool?.ClearForEntity(PlayerEntityId);
+            _combatAudio?.StopAll();
+            _reloadCuePlayedForCycle = false;
+            _latchedFirePressed = false;
+            ExitOfflineSpectatorMode();
+            ApplyOfflineNeutralizedVisual(false);
+            if (vehicleAdapter != null)
+            {
+                vehicleAdapter.SetCombatLockout(false);
+                if (vehicleAdapter.Authority != null)
+                {
+                    vehicleAdapter.Authority.ResetVehicle(spawnPos, spawnYaw, snapToStaticSag: true);
+                    vehicleAdapter.SyncPresentation(0f, immediate: true, alpha: 1f);
+                }
+                else
+                {
+                    vehicleAdapter.ResetToSpawn();
+                }
+                if (_aimCam != null)
+                {
+                    _aimCam.BindVehicle(vehicleAdapter.CameraTarget, vehicleAdapter.TurretPivot, vehicleAdapter.transform);
+                    _aimCam.ClearFiringCameraKick();
+                }
+            }
+            _offlineRespawnCount++;
+        }
+
+        private void ApplyOfflineNeutralizedVisual(bool neutralized)
+        {
+            if (neutralized == _offlineNeutralizedVisual) return;
+            _offlineNeutralizedVisual = neutralized;
+            if (vehicleAdapter == null || vehicleAdapter.VisualRig == null) return;
+            TrackedVehicleVisualRig rig = vehicleAdapter.VisualRig;
+            if (_hullTintRenderers == null)
+            {
+                var all = rig.GetComponentsInChildren<MeshRenderer>(true);
+                var list = new List<MeshRenderer>(all.Length);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    var mr = all[i];
+                    if (mr == null) continue;
+                    if (ContainsRenderer(rig.LeftTrackRenderers, mr) || ContainsRenderer(rig.RightTrackRenderers, mr) || ContainsRenderer(rig.PeerAccentRenderers, mr))
+                        continue;
+                    list.Add(mr);
+                }
+                _hullTintRenderers = list.ToArray();
+            }
+            if (_neutralizedMpb == null) _neutralizedMpb = new MaterialPropertyBlock();
+            for (int i = 0; i < _hullTintRenderers.Length; i++)
+            {
+                var r = _hullTintRenderers[i];
+                if (r == null) continue;
+                if (neutralized)
+                {
+                    _neutralizedMpb.SetColor(BaseColorId, NeutralizedTint);
+                    _neutralizedMpb.SetColor(ColorId, NeutralizedTint);
+                    r.SetPropertyBlock(_neutralizedMpb);
+                }
+                else
+                {
+                    r.SetPropertyBlock(null);
+                }
+            }
+        }
+
+        private static bool ContainsRenderer(Renderer[] arr, Renderer c)
+        {
+            if (arr == null || c == null) return false;
+            for (int i = 0; i < arr.Length; i++) if (arr[i] == c) return true;
+            return false;
+        }
+
         private void Update()
         {
             if (!_initialized) Initialize();
 
 #if !UNITY_EDITOR
-            if (_cliAutoFire || _cliMoveFwd || !string.IsNullOrEmpty(_cliCapturePath) || !string.IsNullOrEmpty(_cliReloadSeqDir) || _cliQuitAfterSec > 0f)
+            if (_cliAutoFire || _cliMoveFwd || !string.IsNullOrEmpty(_cliCapturePath) || !string.IsNullOrEmpty(_cliReloadSeqDir) || !string.IsNullOrEmpty(_cliNvMode) || _cliQuitAfterSec > 0f)
             {
                 _cliElapsed += Time.unscaledDeltaTime;
+                if (!string.IsNullOrEmpty(_cliNvMode) && _cliNvFrameMs.Count < 4096)
+                {
+                    _cliNvFrameMs.Add(Time.unscaledDeltaTime * 1000f);
+                    if (_destructionVfxPool != null)
+                    {
+                        if (_destructionVfxPool.ActiveParticleCount > _cliPeakParticles) _cliPeakParticles = _destructionVfxPool.ActiveParticleCount;
+                        if (_destructionVfxPool.ActiveSlotCount > _cliPeakSlots) _cliPeakSlots = _destructionVfxPool.ActiveSlotCount;
+                        if (_destructionVfxPool.ActiveDynamicLightCount > _cliPeakLights) _cliPeakLights = _destructionVfxPool.ActiveDynamicLightCount;
+                    }
+                    if (_combatAudio != null && _combatAudio.ActiveVoiceCount > _cliPeakVoices) _cliPeakVoices = _combatAudio.ActiveVoiceCount;
+                }
+                StepCliNvMode();
                 if (_cliMoveFwd && vehicleAdapter != null)
                 {
                     vehicleAdapter.SetExternalControl(true, new TrackedAimDriveCommand(++_commandSeq, 0.70f, 0f, false, true, 0f, -1f));
@@ -357,6 +676,25 @@ namespace IronFrontier.Presentation
                     _cliTestPlayerHitDone = true;
                     SimulateExternalTestHitOnPlayer(damageProfile.standardDamage);
                 }
+                if (_cliKillPlayerAtSec > 0f && !_cliKillPlayerDone && _cliElapsed >= _cliKillPlayerAtSec)
+                {
+                    _cliKillPlayerDone = true;
+                    SimulateExternalTestHitOnPlayer(damageProfile.vehicleMaxHealth);
+                }
+                if (!string.IsNullOrEmpty(_cliCapture2Path) && _cliCapture2AtSec > 0f && !_cliShot2Done && _cliElapsed >= _cliCapture2AtSec)
+                {
+                    _cliShot2Done = true;
+                    string d2 = System.IO.Path.GetDirectoryName(_cliCapture2Path);
+                    if (!string.IsNullOrEmpty(d2)) System.IO.Directory.CreateDirectory(d2);
+                    ScreenCapture.CaptureScreenshot(_cliCapture2Path);
+                }
+                if (!string.IsNullOrEmpty(_cliCapture3Path) && _cliCapture3AtSec > 0f && !_cliShot3Done && _cliElapsed >= _cliCapture3AtSec)
+                {
+                    _cliShot3Done = true;
+                    string d3 = System.IO.Path.GetDirectoryName(_cliCapture3Path);
+                    if (!string.IsNullOrEmpty(d3)) System.IO.Directory.CreateDirectory(d3);
+                    ScreenCapture.CaptureScreenshot(_cliCapture3Path);
+                }
                 if (!string.IsNullOrEmpty(_cliReloadSeqDir) && _cliElapsed >= _cliNextSeqTime && _cliSeqFrameIdx < 36)
                 {
                     System.IO.Directory.CreateDirectory(_cliReloadSeqDir);
@@ -375,6 +713,21 @@ namespace IronFrontier.Presentation
                 }
                 if (_cliQuitAfterSec > 0f && _cliElapsed >= _cliQuitAfterSec)
                 {
+                    if (!string.IsNullOrEmpty(_cliStatusOutPath) && !_cliStatusWritten)
+                    {
+                        _cliStatusWritten = true;
+                        _cliRssEnd = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                        _cliNvFrameMs.Sort();
+                        float p99 = _cliNvFrameMs.Count > 0 ? _cliNvFrameMs[Mathf.Clamp((int)(_cliNvFrameMs.Count * 0.99f), 0, _cliNvFrameMs.Count - 1)] : 0f;
+                        float avgMs = 0f;
+                        for (int k = 0; k < _cliNvFrameMs.Count; k++) avgMs += _cliNvFrameMs[k];
+                        float avgFps = (_cliNvFrameMs.Count > 0 && avgMs > 0f) ? (1000f * _cliNvFrameMs.Count / avgMs) : 0f;
+                        string sd = System.IO.Path.GetDirectoryName(_cliStatusOutPath);
+                        if (!string.IsNullOrEmpty(sd)) System.IO.Directory.CreateDirectory(sd);
+                        string json = $"{{\"nvMode\":\"{_cliNvMode ?? ""}\",\"lifecycleState\":\"{_playerLifecycle.State}\",\"generation\":{_playerLifecycle.Generation},\"hp\":{(_playerHealth != null ? _playerHealth.CurrentHp : -1)},\"maxHp\":{(_playerHealth != null ? _playerHealth.MaxHp : -1)},\"respawnCount\":{_offlineRespawnCount},\"respawnDelayConfiguredSec\":{ActiveRespawnPolicy.respawnDelaySeconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)},\"spectating\":{(_isOfflineSpectating ? "true" : "false")},\"spectateTargetId\":{_spectateTargetId},\"spectateLabel\":\"{GetOfflineSpectatedLabel()}\",\"controlDisabled\":{(_playerLifecycle.IsControlDisabled ? "true" : "false")},\"deferredConfirmed\":{(_cliDeferredConfirmed ? "true" : "false")},\"qeSafeVerified\":{(_cliQeSafeVerified ? "true" : "false")},\"targetLossFallbackOk\":{(_cliTargetLossFallbackOk ? "true" : "false")},\"f5ResetOk\":{(_cliF5ResetOk ? "true" : "false")},\"playedDestructions\":{(_destructionVfxPool != null ? _destructionVfxPool.PlayedDestructionCount : 0)},\"activeDestructionSlots\":{(_destructionVfxPool != null ? _destructionVfxPool.ActiveSlotCount : 0)},\"activeParticles\":{(_destructionVfxPool != null ? _destructionVfxPool.ActiveParticleCount : 0)},\"peakParticles\":{_cliPeakParticles},\"peakSlots\":{_cliPeakSlots},\"peakLights\":{_cliPeakLights},\"peakCombatVoices\":{_cliPeakVoices},\"postC1Slots\":{_cliPostC1Slots},\"postC1Particles\":{_cliPostC1Particles},\"postC1Lights\":{_cliPostC1Lights},\"postC2Slots\":{_cliPostC2Slots},\"postC2Particles\":{_cliPostC2Particles},\"postC2Lights\":{_cliPostC2Lights},\"avgFps\":{avgFps.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)},\"p99Ms\":{p99.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)},\"rssStartBytes\":{_cliRssStart},\"rssAfterC1Bytes\":{_cliRssAfterC1},\"rssAfterC2Bytes\":{_cliRssAfterC2},\"rssEndBytes\":{_cliRssEnd},\"appVersion\":\"{Application.version}\"}}";
+                        System.IO.File.WriteAllText(_cliStatusOutPath, json);
+                    }
+                    CleanupCliTempObjects();
                     Application.Quit(0);
                     return;
                 }
@@ -408,6 +761,12 @@ namespace IronFrontier.Presentation
             if (LastRejectFeedbackRemaining > 0f)
             {
                 LastRejectFeedbackRemaining = Mathf.Max(0f, LastRejectFeedbackRemaining - Time.unscaledDeltaTime);
+            }
+
+            if (_isOfflineSpectating && Keyboard.current != null)
+            {
+                if (Keyboard.current.qKey.wasPressedThisFrame) CycleOfflineSpectatorTarget(-1);
+                else if (Keyboard.current.eKey.wasPressedThisFrame) CycleOfflineSpectatorTarget(1);
             }
 
             bool inputActive = _externalFireOverride || (inputReader == null ? Application.isFocused : inputReader.IsInputActive);
@@ -478,6 +837,27 @@ namespace IronFrontier.Presentation
         private void StepSingleFixedTick(float dt, bool firePressed, bool fireHeld, bool gameplayValid)
         {
             _simTick++;
+            _playerLifecycle.Step(dt, out bool lcEnteredDestroyed, out uint lcDestEventId, out bool lcReadyToRespawn);
+            if (lcEnteredDestroyed)
+            {
+                TriggerOfflinePlayerDestructionPresentation(lcDestEventId);
+            }
+            if (lcReadyToRespawn)
+            {
+                if (TrySelectOfflineSafeRespawn(out Vector3 sPos, out float sYaw))
+                {
+                    CompleteOfflineRespawn(sPos, sYaw);
+                }
+            }
+
+            if (_playerLifecycle.IsControlDisabled)
+            {
+                _weaponSim.SetDisabled(true);
+                if (vehicleAdapter != null) vehicleAdapter.SetCombatLockout(true);
+                firePressed = false;
+                fireHeld = false;
+            }
+
             _weaponSim.StepCooldown(dt);
             if (_weaponSim.CurrentReloadState == ReloadState.Reloading)
             {
@@ -558,8 +938,26 @@ namespace IronFrontier.Presentation
             {
                 LastDamageReceivedAmount = result.AppliedDamage;
                 LastDamageReceivedRemaining = 0.45f;
+                if (result.BecameNeutralized && _playerLifecycle.OnZeroHealth(out bool enteredDestroyed, out uint destEventId) && enteredDestroyed)
+                {
+                    TriggerOfflinePlayerDestructionPresentation(destEventId);
+                }
             }
             return ok;
+        }
+
+        public void TriggerOfflinePlayerDestructionPresentation(uint eventId)
+        {
+            Vector3 pos = vehicleAdapter != null ? vehicleAdapter.transform.position : Vector3.zero;
+            Transform follow = vehicleAdapter != null ? vehicleAdapter.transform : null;
+            _weaponSim?.SetDisabled(true);
+            if (vehicleAdapter != null) vehicleAdapter.SetCombatLockout(true);
+            ApplyOfflineNeutralizedVisual(true);
+            RespawnPolicy rp = ActiveRespawnPolicy;
+            _destructionVfxPool?.PlayDestruction(PlayerEntityId, eventId, pos, follow, rp.burningWreckDurationSeconds, rp.extinguishedSmokeTailSeconds);
+            _combatAudio?.PlayTankExplosion(PlayerEntityId, eventId, pos, isLocal: true);
+            _aimCam?.AddFiringCameraKick(1.6f, 0.32f, 0.45f);
+            EnterOfflineSpectatorMode();
         }
 
         public bool SimulateExternalTestHitOnPlayer(int damageAmount)
@@ -683,5 +1081,197 @@ namespace IronFrontier.Presentation
             if (vehicleAdapter != null && vehicleAdapter.BarrelPivot != null) return vehicleAdapter.BarrelPivot.forward;
             return transform.forward;
         }
+
+#if !UNITY_EDITOR
+        private void StepCliNvMode()
+        {
+            if (string.IsNullOrEmpty(_cliNvMode) || !Debug.isDebugBuild) return;
+
+            if (_cliNvMode == "all-blocked-respawn")
+            {
+                if (!_cliNvStageDone1 && _cliElapsed >= 0.4f)
+                {
+                    _cliNvStageDone1 = true;
+                    _cliRssStart = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                    var blockers = new List<GameObject>();
+                    Vector3[] primary = { new Vector3(0f, 0f, -180f), new Vector3(-12f, 0f, -180f), new Vector3(12f, 0f, -180f) };
+                    foreach (var p in primary) blockers.Add(SpawnEnvBlocker(p));
+                    Vector3 anchor = primary[0];
+                    for (int r = 1; r <= 3; r++)
+                    {
+                        float rad = r * 12f;
+                        for (int a = 0; a < 8; a++)
+                        {
+                            float ang = a * 45f * Mathf.Deg2Rad;
+                            blockers.Add(SpawnEnvBlocker(anchor + new Vector3(Mathf.Cos(ang) * rad, 0f, Mathf.Sin(ang) * rad)));
+                        }
+                    }
+                    _cliTempBlockers = blockers.ToArray();
+                    Physics.SyncTransforms();
+                    var pol = ActiveRespawnPolicy; pol.respawnEnabled = true; pol.respawnDelaySeconds = 1.5f;
+                    SetRespawnPolicy(pol);
+                    SimulateExternalTestHitOnPlayer(damageProfile.vehicleMaxHealth);
+                }
+                else if (!_cliNvStageDone2 && _cliElapsed >= 2.6f)
+                {
+                    _cliNvStageDone2 = true;
+                    _cliDeferredConfirmed = (_playerLifecycle.State == VehicleLifecycleState.Respawning) &&
+                                            (_playerHealth.CurrentHp == 0) &&
+                                            (_offlineRespawnCount == 0);
+                }
+                else if (!_cliNvStageDone3 && _cliElapsed >= 3.0f)
+                {
+                    _cliNvStageDone3 = true;
+                    if (_cliTempBlockers != null && _cliTempBlockers.Length > 0 && _cliTempBlockers[0] != null)
+                    {
+                        Destroy(_cliTempBlockers[0]);
+                        _cliTempBlockers[0] = null;
+                        Physics.SyncTransforms();
+                    }
+                }
+            }
+            else if (_cliNvMode == "concurrent-4x-stress")
+            {
+                if (!_cliNvStageDone1 && _cliElapsed >= 0.8f)
+                {
+                    _cliNvStageDone1 = true;
+                    _cliRssStart = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                    Trigger4xSimultaneous(eventBase: 100u);
+                }
+                else if (!_cliNvStageDone2 && _cliElapsed >= 3.4f)
+                {
+                    _cliNvStageDone2 = true;
+                    Clear4xSimultaneous();
+                    _cliPostC1Slots = _destructionVfxPool != null ? _destructionVfxPool.ActiveSlotCount : -1;
+                    _cliPostC1Particles = _destructionVfxPool != null ? _destructionVfxPool.ActiveParticleCount : -1;
+                    _cliPostC1Lights = _destructionVfxPool != null ? _destructionVfxPool.ActiveDynamicLightCount : -1;
+                    _cliRssAfterC1 = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                }
+                else if (!_cliNvStageDone3 && _cliElapsed >= 4.0f)
+                {
+                    _cliNvStageDone3 = true;
+                    Trigger4xSimultaneous(eventBase: 200u);
+                }
+                else if (!_cliNvStageDone4 && _cliElapsed >= 5.8f)
+                {
+                    _cliNvStageDone4 = true;
+                    Clear4xSimultaneous();
+                    _cliPostC2Slots = _destructionVfxPool != null ? _destructionVfxPool.ActiveSlotCount : -1;
+                    _cliPostC2Particles = _destructionVfxPool != null ? _destructionVfxPool.ActiveParticleCount : -1;
+                    _cliPostC2Lights = _destructionVfxPool != null ? _destructionVfxPool.ActiveDynamicLightCount : -1;
+                    _cliRssAfterC2 = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                }
+            }
+            else if (_cliNvMode == "default-5s-and-spec")
+            {
+                if (!_cliNvStageDone1 && _cliElapsed >= 1.0f)
+                {
+                    _cliNvStageDone1 = true;
+                    _cliRssStart = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                    var a = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    a.name = "SpectatorAlpha"; a.transform.position = new Vector3(-8f, 1.5f, -162f);
+                    var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    b.name = "SpectatorBravo"; b.transform.position = new Vector3(8f, 1.5f, -162f);
+                    _cliTempDummies = new[] { a, b };
+                    SetOfflineSpectatorVehicles(new[] { a.transform, b.transform });
+                    // Default 5.0 s respawn (NO override!)
+                    SimulateExternalTestHitOnPlayer(damageProfile.vehicleMaxHealth);
+                }
+                else if (!_cliNvStageDone2 && _cliElapsed >= 2.2f)
+                {
+                    _cliNvStageDone2 = true;
+                    bool sw1 = CycleOfflineSpectatorTarget(1);
+                    bool sw2 = CycleOfflineSpectatorTarget(-1);
+                    _cliQeSafeVerified = sw1 && sw2;
+                    // Disappear target Alpha -> must safely fall back to Bravo.
+                    if (_cliTempDummies != null && _cliTempDummies[0] != null) _cliTempDummies[0].SetActive(false);
+                    bool fb1 = CycleOfflineSpectatorTarget(0);
+                    ulong midTarget = _spectateTargetId;
+                    // Disappear target Bravo -> must fall back safely to NO SURVIVING VEHICLES.
+                    if (_cliTempDummies != null && _cliTempDummies[1] != null) _cliTempDummies[1].SetActive(false);
+                    bool fb2 = !CycleOfflineSpectatorTarget(0) && _spectateTargetId == 0;
+                    _cliTargetLossFallbackOk = fb1 && midTarget == 2001UL && fb2;
+                }
+                else if (!_cliNvStageDone3 && _cliElapsed >= 7.2f)
+                {
+                    _cliNvStageDone3 = true;
+                    // Confirm F5 reset restores cleanly after default 5 s respawn already succeeded.
+                    int preResetRespawns = _offlineRespawnCount;
+                    ResetTraining(resetVehicle: true);
+                    _cliF5ResetOk = preResetRespawns >= 1 &&
+                                    _playerLifecycle.State == VehicleLifecycleState.Active &&
+                                    _playerHealth.CurrentHp == _playerHealth.MaxHp &&
+                                    !_isOfflineSpectating;
+                }
+            }
+            else if (_cliNvMode == "no-survivors-default-5s")
+            {
+                if (!_cliNvStageDone1 && _cliElapsed >= 1.0f)
+                {
+                    _cliNvStageDone1 = true;
+                    _cliRssStart = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+                    SetOfflineSpectatorVehicles(new Transform[0]);
+                    SimulateExternalTestHitOnPlayer(damageProfile.vehicleMaxHealth);
+                }
+                else if (!_cliNvStageDone2 && _cliElapsed >= 2.2f)
+                {
+                    _cliNvStageDone2 = true;
+                    bool qSafe = !CycleOfflineSpectatorTarget(-1);
+                    bool eSafe = !CycleOfflineSpectatorTarget(1);
+                    _cliQeSafeVerified = qSafe && eSafe && _spectateTargetId == 0 && _playerLifecycle.State == VehicleLifecycleState.Destroyed;
+                }
+            }
+        }
+
+        private GameObject SpawnEnvBlocker(Vector3 pos)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.layer = 9; // Environment obstacle
+            go.transform.position = pos + Vector3.up * 1.5f;
+            go.transform.localScale = new Vector3(4.5f, 3.0f, 4.5f);
+            return go;
+        }
+
+        private void Trigger4xSimultaneous(uint eventBase)
+        {
+            if (_destructionVfxPool == null) return;
+            Vector3[] spots =
+            {
+                new Vector3(-11f, 0f, -158f),
+                new Vector3(-3.8f, 0f, -158f),
+                new Vector3(3.8f, 0f, -158f),
+                new Vector3(11f, 0f, -158f)
+            };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                ulong eid = 5000UL + (ulong)i;
+                _destructionVfxPool.PlayDestruction(eid, eventBase + (uint)i, spots[i], null, 4.0f, 2.0f);
+                _combatAudio?.PlayTankExplosion(eid, eventBase + (uint)i, spots[i], isLocal: false);
+            }
+        }
+
+        private void Clear4xSimultaneous()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                _destructionVfxPool?.ClearForEntity(5000UL + (ulong)i);
+            }
+            _combatAudio?.StopAll();
+        }
+
+        private void CleanupCliTempObjects()
+        {
+            if (_cliTempBlockers != null)
+            {
+                foreach (var b in _cliTempBlockers) if (b != null) Destroy(b);
+                _cliTempBlockers = null;
+            }
+            if (_cliTempDummies != null)
+            {
+                foreach (var d in _cliTempDummies) if (d != null) Destroy(d);
+                _cliTempDummies = null;
+            }
+        }
+#endif
     }
 }

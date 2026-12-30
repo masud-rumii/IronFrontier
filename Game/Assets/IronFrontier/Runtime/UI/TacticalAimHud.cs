@@ -685,6 +685,7 @@ namespace IronFrontier.UI
             }
 
             RefreshVisuals(Time.unscaledDeltaTime, forceText: false);
+            UpdateOfflineSpectatorBanner();
         }
 
         public void RefreshNow()
@@ -1365,6 +1366,68 @@ namespace IronFrontier.UI
             byte v = (byte)Mathf.RoundToInt(Mathf.Clamp01(c) * 255f);
             byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(outA) * 255f);
             return new Color32(v, v, v, a);
+        }
+
+        private GameObject _offlineSpecBanner;
+        private Text _offlineSpecTitle;
+        private Text _offlineSpecSub;
+
+        private void UpdateOfflineSpectatorBanner()
+        {
+            bool show = combatController != null && (combatController.IsOfflineSpectating || combatController.PlayerLifecycle.IsDestroyedOrRespawning);
+            if (!show)
+            {
+                if (_offlineSpecBanner != null && _offlineSpecBanner.activeSelf) _offlineSpecBanner.SetActive(false);
+                return;
+            }
+            if (_offlineSpecBanner == null)
+            {
+                Canvas canvas = GetComponentInParent<Canvas>();
+                Transform parent = canvas != null ? canvas.transform : transform;
+                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                _offlineSpecBanner = new GameObject("OfflineSpectatorBanner", typeof(RectTransform), typeof(Image));
+                _offlineSpecBanner.transform.SetParent(parent, false);
+                var bg = _offlineSpecBanner.GetComponent<Image>();
+                bg.color = new Color(0.05f, 0.07f, 0.10f, 0.78f);
+                bg.raycastTarget = false;
+                var rt = bg.rectTransform;
+                rt.anchorMin = new Vector2(0.5f, 1f);
+                rt.anchorMax = new Vector2(0.5f, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -24f);
+                rt.sizeDelta = new Vector2(440f, 58f);
+
+                var tGo = new GameObject("Title", typeof(RectTransform), typeof(Text));
+                tGo.transform.SetParent(_offlineSpecBanner.transform, false);
+                _offlineSpecTitle = tGo.GetComponent<Text>();
+                _offlineSpecTitle.font = font;
+                _offlineSpecTitle.fontSize = 15;
+                _offlineSpecTitle.fontStyle = FontStyle.Bold;
+                _offlineSpecTitle.alignment = TextAnchor.MiddleCenter;
+                _offlineSpecTitle.color = new Color(1.0f, 0.85f, 0.35f, 1f);
+                _offlineSpecTitle.raycastTarget = false;
+                var trt = _offlineSpecTitle.rectTransform;
+                trt.anchorMin = new Vector2(0f, 0.45f); trt.anchorMax = new Vector2(1f, 1f); trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
+
+                var sGo = new GameObject("Sub", typeof(RectTransform), typeof(Text));
+                sGo.transform.SetParent(_offlineSpecBanner.transform, false);
+                _offlineSpecSub = sGo.GetComponent<Text>();
+                _offlineSpecSub.font = font;
+                _offlineSpecSub.fontSize = 13;
+                _offlineSpecSub.alignment = TextAnchor.MiddleCenter;
+                _offlineSpecSub.color = Color.white;
+                _offlineSpecSub.raycastTarget = false;
+                var srt = _offlineSpecSub.rectTransform;
+                srt.anchorMin = new Vector2(0f, 0f); srt.anchorMax = new Vector2(1f, 0.52f); srt.offsetMin = Vector2.zero; srt.offsetMax = Vector2.zero;
+            }
+            if (!_offlineSpecBanner.activeSelf) _offlineSpecBanner.SetActive(true);
+            _offlineSpecTitle.text = $"SPECTATING · {combatController.GetOfflineSpectatedLabel()}";
+            string respawnStr = combatController.ActiveRespawnPolicy.respawnEnabled
+                ? (combatController.PlayerLifecycle.State == VehicleLifecycleState.Respawning
+                    ? "RESPAWNING (waiting for clear spawn)"
+                    : $"RESPAWN IN {combatController.PlayerLifecycle.RespawnRemainingSeconds:F1} s")
+                : "NO RESPAWN (F5 Reset)";
+            _offlineSpecSub.text = $"[Q / E] Switch Target  ·  {respawnStr}";
         }
     }
 }

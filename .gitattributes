@@ -51,3 +51,6 @@
 *.pdf binary
 *.zip binary
 *.tgz binary
+
+# Immutable Master Blueprint snapshot: preserve exact bytes (no EOL normalization)
+docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/** -text

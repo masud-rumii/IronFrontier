@@ -55,6 +55,8 @@ sysinfo.txt
 [Bb]uilds/
 [Ll]ogs/
 Tools/QA/Reports/
+__pycache__/
+*.pyc
 *.apk
 *.aab
 *.unitypackage

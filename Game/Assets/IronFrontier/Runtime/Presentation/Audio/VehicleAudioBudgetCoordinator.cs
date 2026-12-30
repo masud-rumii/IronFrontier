@@ -34,6 +34,13 @@ namespace IronFrontier.Presentation
         private readonly List<TrackedVehicleAudioRig> _audioRigs = new List<TrackedVehicleAudioRig>(16);
         private readonly List<TrackedVehicleVfxRig> _vfxRigs = new List<TrackedVehicleVfxRig>(16);
         private readonly List<float> _rigScores = new List<float>(16);
+        private CombatVfxPool _combatVfxPool;
+        private CombatAudioCoordinator _combatAudioCoordinator;
+
+        public void RegisterCombatVfxPool(CombatVfxPool pool) => _combatVfxPool = pool;
+        public void UnregisterCombatVfxPool(CombatVfxPool pool) { if (_combatVfxPool == pool) _combatVfxPool = null; }
+        public void RegisterCombatAudioCoordinator(CombatAudioCoordinator coord) => _combatAudioCoordinator = coord;
+        public void UnregisterCombatAudioCoordinator(CombatAudioCoordinator coord) { if (_combatAudioCoordinator == coord) _combatAudioCoordinator = null; }
         private float _priorityTimer;
         private bool _hasFocus = true;
         private bool _isUserPaused;
@@ -369,9 +376,10 @@ namespace IronFrontier.Presentation
                 loops += rig.PlayingLoopCount;
                 shots += rig.PlayingOneShotCount;
             }
+            int combatShots = _combatAudioCoordinator != null ? _combatAudioCoordinator.ActiveVoiceCount : 0;
             ActiveLoopVoiceCount = loops;
-            ActiveOneShotVoiceCount = shots;
-            ActiveRealVoiceCount = loops + shots;
+            ActiveOneShotVoiceCount = shots + combatShots;
+            ActiveRealVoiceCount = loops + shots + combatShots;
         }
 
         private bool TryStealLowestPriorityRemoteVoice(TrackedVehicleAudioRig requester)
@@ -411,7 +419,8 @@ namespace IronFrontier.Presentation
                 rig.SetMaxParticleBudget(allowance);
                 total += rig.ActiveParticleCount;
             }
-            ActiveParticleCount = total;
+            int combatParts = _combatVfxPool != null ? _combatVfxPool.ActiveParticleCount : 0;
+            ActiveParticleCount = total + combatParts;
         }
 
         private void OnDisable()

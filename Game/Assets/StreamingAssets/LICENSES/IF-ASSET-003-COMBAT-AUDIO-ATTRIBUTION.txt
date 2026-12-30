@@ -1,0 +1,48 @@
+IronFrontier — IF-ASSET-003 Combat Audio Provenance & Attribution Notice (IF-012 Stage B)
+========================================================================================
+All 6 source audio assets listed below are published on Freesound.org under CC0 1.0 Universal
+(Public Domain Dedication). Attribution is not legally required, and is included here to maintain
+complete project provenance and credit the creators.
+
+Original downloads are preserved unchanged in gitignored IronFrontier-Assets/Audio/CombatOriginal/.
+Derivatives were produced deterministically via scripts/audio_prep/prepare_combat_audio.py
+(mono 44.1 kHz / 16-bit PCM WAV; trimmed, DC-removed, high-passed, soft-limited, normalized, 0 clips).
+
+1. Tank Firing — qubodup
+   Source: https://freesound.org/people/qubodup/sounds/168707/
+   File: 168707__qubodup__tank-firing.flac (SHA-256: b8e3647c1d893e8442be08ed05fa9736fda1b41d7ccbca0451232b1a5d2e4047)
+   License: CC0 1.0
+   Use: Blended punch transient layer in combat_fire_main.wav
+
+2. Cannon Shot — qubodup
+   Source: https://freesound.org/people/qubodup/sounds/187767/
+   File: 187767__qubodup__cannon-shot.flac (SHA-256: 4c7f3a3e0b80f91e6521d5e967f5b95f0d797a72bd3302eb26002f700384b7e7)
+   License: CC0 1.0
+   Use: Soft-limited body/tail layer (Shot 1) in combat_fire_main.wav
+
+3. Handle_1 — blaukreuz
+   Source: https://freesound.org/people/blaukreuz/sounds/459640/
+   File: 459640__blaukreuz__handle_1.wav (SHA-256: 14e2567c3ff11f13617ec69fe031071e49cd411a404387fe4a7f0a57190e6702)
+   License: CC0 1.0
+   Use: Trimmed breech/latch sequence -> combat_reload_latch.wav
+
+4. Bullet Ricochet — aust_paul
+   Source: https://freesound.org/people/aust_paul/sounds/30932/
+   File: 30932__aust_paul__bullet-ricochet.wav (SHA-256: 4a3da436bb239820b41844bff2de0bd511bf799ed1b0f4f3c5bb22062e127f68)
+   License: CC0 1.0
+   Use: Single isolated ping -> combat_impact_metal_01.wav
+
+5. FX Metal Clanking on Concrete 501 — metrostock99
+   Source: https://freesound.org/people/metrostock99/sounds/345080/
+   File: 345080__metrostock99__fx-metal-clanking-on-concrete-501.wav (SHA-256: 847d423b63a6fc3aa12d8576c17e969a9f48b5d91742346aeafb12ffef134ac0)
+   License: CC0 1.0
+   Use: R-only extracted concrete/hard-surface strike -> combat_impact_env_concrete.wav
+
+6. Single Rock Hit Dirt — worthahep88
+   Source: https://freesound.org/people/worthahep88/sounds/319222/
+   File: 319222__worthahep88__single-rock-hit-dirt.wav (SHA-256: f1edfbb7d53cf853701188eeead34588ff6393f2e29d15f827b47e331c262914)
+   License: CC0 1.0
+   Use: Isolated and peak-normalized ground thud -> combat_impact_ground_dirt.wav
+
+Reserved (NOT imported in IF-012):
+- unfa — 231765 — Tank Explosion (reserved for IF-013 destruction milestone).

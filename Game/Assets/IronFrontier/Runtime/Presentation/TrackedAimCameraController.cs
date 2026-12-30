@@ -259,6 +259,31 @@ namespace IronFrontier.Presentation
             _externalControlActive = active;
         }
 
+        private float _kickPitchDeg;
+        private float _kickBackM;
+        private float _kickRecoverSec = 0.28f;
+        private float _kickElapsed = -1f;
+        public float CurrentCameraKickPitchDeg { get; private set; }
+        public float CurrentCameraKickBackM { get; private set; }
+
+        /// <summary>
+        /// Strictly presentation-only firing camera kick. Never modifies desired aim angles or world convergence.
+        /// </summary>
+        public void AddFiringCameraKick(float pitchDeg = 0.65f, float kickBackM = 0.14f, float recoverSec = 0.28f)
+        {
+            _kickPitchDeg = Mathf.Clamp(pitchDeg, 0f, 3.0f);
+            _kickBackM = Mathf.Clamp(kickBackM, 0f, 0.5f);
+            _kickRecoverSec = Mathf.Max(0.05f, recoverSec);
+            _kickElapsed = 0f;
+        }
+
+        public void ClearFiringCameraKick()
+        {
+            _kickElapsed = -1f;
+            CurrentCameraKickPitchDeg = 0f;
+            CurrentCameraKickBackM = 0f;
+        }
+
         public void ApplyFramingOffsets(
             float pivotHeight,
             float defaultDist,
@@ -432,11 +457,28 @@ namespace IronFrontier.Presentation
                 _smoothedPivot = Vector3.SmoothDamp(_smoothedPivot, cameraTarget.position, ref _pivotVel, followSmoothTime, Mathf.Infinity, Mathf.Max(0.0001f, dt));
             }
 
+            // Presentation-only firing camera kick decay (never alters desired aim angles).
+            if (_kickElapsed >= 0f && !immediate)
+            {
+                _kickElapsed += Mathf.Max(0f, dt);
+                if (_kickElapsed >= _kickRecoverSec)
+                {
+                    ClearFiringCameraKick();
+                }
+                else
+                {
+                    float t = 1f - Mathf.Clamp01(_kickElapsed / _kickRecoverSec);
+                    float eased = t * t;
+                    CurrentCameraKickPitchDeg = _kickPitchDeg * eased;
+                    CurrentCameraKickBackM = _kickBackM * eased;
+                }
+            }
+
             // Unity Euler: positive pitch around +X looks DOWN, so invert cameraPitchDeg (positive = UP).
-            Quaternion camRot = Quaternion.Euler(-_cameraPitchDeg, _cameraYawDeg, 0f);
+            Quaternion camRot = Quaternion.Euler(-(_cameraPitchDeg + CurrentCameraKickPitchDeg), _cameraYawDeg, 0f);
             Vector3 tpPivot = _smoothedPivot + Vector3.up * (thirdPersonPivotHeight - 1.15f);
             Vector3 backDir = camRot * Vector3.back;
-            float allowedDist = ComputeCollisionAllowedDistance(tpPivot, backDir, _distance);
+            float allowedDist = ComputeCollisionAllowedDistance(tpPivot, backDir, _distance + CurrentCameraKickBackM);
             _effectiveDistance = immediate ? allowedDist : Mathf.Min(allowedDist, Mathf.Lerp(_effectiveDistance, allowedDist, 1f - Mathf.Exp(-14f * dt)));
             Vector3 tpPos = tpPivot + backDir * _effectiveDistance;
 

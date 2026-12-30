@@ -72,6 +72,37 @@ namespace IronFrontier.Presentation
         private MaterialPropertyBlock _mpbLeft;
         private MaterialPropertyBlock _mpbRight;
         private MaterialPropertyBlock _mpbPeer;
+        private Vector3 _barrelBaseLocalPos;
+        private bool _hasBarrelBaseLocalPos;
+        private float _recoilDistM;
+        private float _recoilKickInSec = 0.055f;
+        private float _recoilRecoverSec = 0.42f;
+        private float _recoilElapsed = -1f;
+        public float CurrentBarrelRecoilOffsetM { get; private set; }
+
+        public void TriggerBarrelRecoil(float distanceM = 0.34f, float kickInSec = 0.055f, float recoverSec = 0.42f)
+        {
+            if (barrelPivot == null) return;
+            if (!_hasBarrelBaseLocalPos)
+            {
+                _barrelBaseLocalPos = barrelPivot.localPosition;
+                _hasBarrelBaseLocalPos = true;
+            }
+            _recoilDistM = Mathf.Clamp(distanceM, 0f, 0.85f);
+            _recoilKickInSec = Mathf.Max(0.01f, kickInSec);
+            _recoilRecoverSec = Mathf.Max(0.05f, recoverSec);
+            _recoilElapsed = 0f;
+        }
+
+        public void ResetBarrelRecoil()
+        {
+            _recoilElapsed = -1f;
+            CurrentBarrelRecoilOffsetM = 0f;
+            if (barrelPivot != null && _hasBarrelBaseLocalPos)
+            {
+                barrelPivot.localPosition = _barrelBaseLocalPos;
+            }
+        }
 
         public TrackedVehicleVisualProfile VisualProfile => visualProfile;
         public Transform VisualHull => visualHull;
@@ -265,7 +296,33 @@ namespace IronFrontier.Presentation
             }
             if (barrelPivot != null)
             {
+                if (!_hasBarrelBaseLocalPos)
+                {
+                    _barrelBaseLocalPos = barrelPivot.localPosition;
+                    _hasBarrelBaseLocalPos = true;
+                }
                 barrelPivot.localRotation = Quaternion.Euler(-s.Turret.BarrelPitchLocalDeg, 0f, 0f);
+                if (_recoilElapsed >= 0f)
+                {
+                    float stepR = immediate || float.IsNaN(dt) || dt < 0f ? 0f : dt;
+                    _recoilElapsed += stepR;
+                    if (_recoilElapsed < _recoilKickInSec)
+                    {
+                        float t = Mathf.Clamp01(_recoilElapsed / _recoilKickInSec);
+                        CurrentBarrelRecoilOffsetM = _recoilDistM * t;
+                    }
+                    else if (_recoilElapsed < _recoilKickInSec + _recoilRecoverSec)
+                    {
+                        float t = Mathf.Clamp01((_recoilElapsed - _recoilKickInSec) / _recoilRecoverSec);
+                        CurrentBarrelRecoilOffsetM = _recoilDistM * (1f - t) * (1f - t);
+                    }
+                    else
+                    {
+                        _recoilElapsed = -1f;
+                        CurrentBarrelRecoilOffsetM = 0f;
+                    }
+                    barrelPivot.localPosition = _barrelBaseLocalPos + new Vector3(0f, 0f, -CurrentBarrelRecoilOffsetM);
+                }
             }
 
             float vLeft = s.Vehicle.LeftTrackSpeedMps;

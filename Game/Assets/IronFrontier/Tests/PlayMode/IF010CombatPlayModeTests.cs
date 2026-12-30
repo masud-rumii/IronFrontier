@@ -136,7 +136,7 @@ namespace IronFrontier.Tests.PlayMode
             var cfg = IronFrontier.Core.BootstrapSceneTransition.LoadReleaseConfig();
             Assert.IsNotNull(cfg, "Resources/ReleaseStartupConfig.asset must exist.");
             Assert.AreEqual("CombatTest", cfg.defaultGameplayScene);
-            Assert.AreEqual("0.20.3", cfg.releaseVersion);
+            Assert.AreEqual("0.22", cfg.releaseVersion);
             Assert.AreEqual(1920, cfg.defaultWindowWidth);
             Assert.AreEqual(1080, cfg.defaultWindowHeight);
             Assert.IsTrue(cfg.defaultWindowed);

@@ -267,6 +267,15 @@ namespace IronFrontier.Networking
             _cosmeticProjByServerKey.Clear();
             _clientCosmeticProjectileSim?.Reset();
             visualPool?.ClearAll();
+            _combatVfxPool?.ClearAll();
+            _combatAudio?.StopAll();
+            _reloadCuePlayedLocal = false;
+            if (_aimCam != null) _aimCam.ClearFiringCameraKick();
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                if (_vehicles[i] != null && _vehicles[i].VehicleAuthority != null && _vehicles[i].VehicleAuthority.VisualRig != null)
+                    _vehicles[i].VehicleAuthority.VisualRig.ResetBarrelRecoil();
+            }
             if (_cliActive && !_cliReportWritten)
             {
                 WriteCliMetricsReport();
@@ -661,6 +670,28 @@ namespace IronFrontier.Networking
             else EventDrivenTxBytes += total;
         }
 
+        private CombatVfxPool _combatVfxPool;
+        private CombatAudioCoordinator _combatAudio;
+        private TrackedAimCameraController _aimCam;
+        private bool _reloadCuePlayedLocal;
+        public CombatVfxPool CombatVfxPool => _combatVfxPool;
+        public CombatAudioCoordinator CombatAudio => _combatAudio;
+
+        private void EnsureCombatPresentationBound()
+        {
+            if (_combatVfxPool == null)
+            {
+                _combatVfxPool = CombatVfxPool.FindOrCreateInScene();
+                _combatVfxPool.Initialize();
+            }
+            if (_combatAudio == null)
+            {
+                _combatAudio = CombatAudioCoordinator.FindOrCreateInScene();
+                _combatAudio.Initialize();
+            }
+            if (_aimCam == null) _aimCam = FindAnyObjectByType<TrackedAimCameraController>();
+        }
+
         [Rpc(SendTo.Everyone, Delivery = RpcDelivery.Reliable)]
         private void BroadcastShotEventClientRpc(CombatShotEventNet dto, uint epoch)
         {
@@ -685,6 +716,22 @@ namespace IronFrontier.Networking
                 _clientCosmeticProjectileSim.TrySpawn(dto.ShooterEntityId, dto.MuzzlePosition, dir * speed, weaponProfile.maxLifetimeSeconds, weaponProfile.maxRangeM, out uint localProjId))
             {
                 _cosmeticProjByServerKey[MakeProjectileKey(dto.ShooterEntityId, dto.ProjectileId)] = localProjId;
+            }
+
+            // Shared IF-012 presentation-only firing effects driven strictly by confirmed shot event.
+            EnsureCombatPresentationBound();
+            _combatVfxPool?.PlayMuzzleShot(dto.ShooterEntityId, dto.ProjectileId, dto.MuzzlePosition, dir);
+            bool isLocalShooter = shooter != null && shooter.IsOwner;
+            _combatAudio?.PlayFire(dto.ShooterEntityId, dto.ProjectileId, dto.MuzzlePosition, isLocalShooter);
+            if (isLocalShooter) _reloadCuePlayedLocal = false;
+            CombatPresentationProfile cp = _combatVfxPool != null ? _combatVfxPool.Profile : CombatPresentationProfile.CreateDefault();
+            if (cp.enableBarrelRecoil && shooter != null && shooter.VehicleAuthority != null && shooter.VehicleAuthority.VisualRig != null)
+            {
+                shooter.VehicleAuthority.VisualRig.TriggerBarrelRecoil(cp.barrelRecoilDistanceM, cp.recoilKickInSec, cp.recoilRecoverSec);
+            }
+            if (cp.enableCameraFeedback && isLocalShooter && _aimCam != null)
+            {
+                _aimCam.AddFiringCameraKick(cp.cameraKickPitchDeg, cp.cameraKickBackM, cp.cameraKickRecoverSec);
             }
         }
 
@@ -713,6 +760,10 @@ namespace IronFrontier.Networking
                 bool isTarget = dto.HitKind == (byte)CombatHitKind.TrainingTarget || dto.HitKind == (byte)CombatHitKind.Vehicle;
                 visualPool.ShowImpactMarker(dto.HitPoint, isTarget);
             }
+            EnsureCombatPresentationBound();
+            var hk = (CombatHitKind)dto.HitKind;
+            _combatVfxPool?.PlayImpact(dto.AttackerEntityId, dto.EventId != 0 ? dto.EventId : dto.ProjectileId, dto.HitPoint, Vector3.up, hk);
+            _combatAudio?.PlayImpact(dto.AttackerEntityId, dto.EventId != 0 ? dto.EventId : dto.ProjectileId, dto.HitPoint, hk);
 
             EnsureVehicleLookupPopulated();
             if (dto.AppliedDamage > 0)
@@ -756,9 +807,18 @@ namespace IronFrontier.Networking
             _clientCosmeticProjectileSim?.Reset();
             _clientCosmeticAccum = 0f;
             visualPool?.ClearAll();
+            _combatVfxPool?.ClearAll();
+            _combatAudio?.StopAll();
+            _reloadCuePlayedLocal = false;
+            if (_aimCam != null) _aimCam.ClearFiringCameraKick();
             for (int i = 0; i < _vehicles.Count; i++)
             {
-                if (_vehicles[i] != null) _vehicles[i].ResetForArenaEpoch(newEpoch);
+                if (_vehicles[i] != null)
+                {
+                    if (_vehicles[i].VehicleAuthority != null && _vehicles[i].VehicleAuthority.VisualRig != null)
+                        _vehicles[i].VehicleAuthority.VisualRig.ResetBarrelRecoil();
+                    _vehicles[i].ResetForArenaEpoch(newEpoch);
+                }
             }
             if (targets != null)
             {
@@ -798,6 +858,22 @@ namespace IronFrontier.Networking
         {
             float dt = Time.unscaledDeltaTime;
             if (LastClientHitShowTimer > 0f) LastClientHitShowTimer = Mathf.Max(0f, LastClientHitShowTimer - dt);
+
+            // Play the single reload-latch cue once per local reload cycle (skipped while neutralized).
+            CombatNetworkVehicleAuthority localVeh = FindLocalVehicle();
+            if (localVeh != null && !localVeh.IsDisplayNeutralized && localVeh.DisplayReloadState == ReloadState.Reloading)
+            {
+                if (!_reloadCuePlayedLocal && localVeh.DisplayReloadRemainingSec <= 1.05f)
+                {
+                    _reloadCuePlayedLocal = true;
+                    EnsureCombatPresentationBound();
+                    _combatAudio?.PlayReload(localVeh.transform.position);
+                }
+            }
+            else
+            {
+                _reloadCuePlayedLocal = false;
+            }
             if (_clientCosmeticProjectileSim != null && visualPool != null)
             {
                 // Fixed 60 Hz accumulator matches server HandleServerTick() Euler integration

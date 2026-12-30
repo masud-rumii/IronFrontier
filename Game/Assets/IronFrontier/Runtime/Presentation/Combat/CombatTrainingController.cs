@@ -172,6 +172,11 @@ namespace IronFrontier.Presentation
             {
                 visualPool.Initialize(weaponProfile.poolCapacity);
             }
+            if (_combatVfxPool == null) _combatVfxPool = CombatVfxPool.FindOrCreateInScene();
+            _combatVfxPool.Initialize();
+            if (_combatAudio == null) _combatAudio = CombatAudioCoordinator.FindOrCreateInScene();
+            _combatAudio.Initialize();
+            if (_aimCam == null) _aimCam = FindAnyObjectByType<TrackedAimCameraController>();
             if (targets != null)
             {
                 var targetCols = new List<Collider>(targets.Length * 2);
@@ -273,6 +278,13 @@ namespace IronFrontier.Presentation
 #endif
         }
 
+        private CombatVfxPool _combatVfxPool;
+        private CombatAudioCoordinator _combatAudio;
+        private TrackedAimCameraController _aimCam;
+        private bool _reloadCuePlayedForCycle;
+        public CombatVfxPool CombatVfxPool => _combatVfxPool;
+        public CombatAudioCoordinator CombatAudio => _combatAudio;
+
         public void ResetTraining(bool resetVehicle = true)
         {
             if (!_initialized) Initialize();
@@ -299,6 +311,11 @@ namespace IronFrontier.Presentation
             LastInputBlockedByUi = false;
             _latchedFirePressed = false;
             if (visualPool != null) visualPool.ClearAll();
+            if (_combatVfxPool != null) _combatVfxPool.ClearAll();
+            if (_combatAudio != null) _combatAudio.StopAll();
+            if (vehicleAdapter != null && vehicleAdapter.VisualRig != null) vehicleAdapter.VisualRig.ResetBarrelRecoil();
+            if (_aimCam != null) _aimCam.ClearFiringCameraKick();
+            _reloadCuePlayedForCycle = false;
             if (targets != null)
             {
                 for (int i = 0; i < targets.Length; i++)
@@ -462,6 +479,18 @@ namespace IronFrontier.Presentation
         {
             _simTick++;
             _weaponSim.StepCooldown(dt);
+            if (_weaponSim.CurrentReloadState == ReloadState.Reloading)
+            {
+                if (!_reloadCuePlayedForCycle && _weaponSim.ReloadRemainingSeconds <= 1.05f && _combatAudio != null)
+                {
+                    _reloadCuePlayedForCycle = true;
+                    _combatAudio.PlayReload(GetMuzzlePosition());
+                }
+            }
+            else
+            {
+                _reloadCuePlayedForCycle = false;
+            }
             if (LastRejectFeedbackRemaining > 0f)
             {
                 LastRejectFeedbackRemaining = Mathf.Max(0f, LastRejectFeedbackRemaining - dt);
@@ -478,6 +507,25 @@ namespace IronFrontier.Presentation
                 if (_weaponSim.TryFire(in cmd, PlayerEntityId, _simTick, trunnion, muzzle, dir, _worldProbe, _projectileSim, out uint projId, out FireRejectReason rejectReason, out _))
                 {
                     LastRejectFeedbackRemaining = 0f;
+                    // Shared IF-012 presentation-only firing effects (zero gameplay/aiming mutation).
+                    if (_combatVfxPool != null)
+                    {
+                        _combatVfxPool.PlayMuzzleShot(PlayerEntityId, projId, muzzle, dir);
+                    }
+                    if (_combatAudio != null)
+                    {
+                        _combatAudio.PlayFire(PlayerEntityId, projId, muzzle, isLocal: true);
+                    }
+                    if (vehicleAdapter != null && vehicleAdapter.VisualRig != null)
+                    {
+                        CombatPresentationProfile cp = _combatVfxPool != null ? _combatVfxPool.Profile : CombatPresentationProfile.CreateDefault();
+                        if (cp.enableBarrelRecoil) vehicleAdapter.VisualRig.TriggerBarrelRecoil(cp.barrelRecoilDistanceM, cp.recoilKickInSec, cp.recoilRecoverSec);
+                    }
+                    if (_aimCam != null)
+                    {
+                        CombatPresentationProfile cp = _combatVfxPool != null ? _combatVfxPool.Profile : CombatPresentationProfile.CreateDefault();
+                        if (cp.enableCameraFeedback) _aimCam.AddFiringCameraKick(cp.cameraKickPitchDeg, cp.cameraKickBackM, cp.cameraKickRecoverSec);
+                    }
                     // Point-blank valid target inside trunnion->muzzle segment: resolve honestly at contact point.
                     if (_worldProbe != null &&
                         _worldProbe.SweepSegment(trunnion, muzzle, PlayerEntityId, out CombatWorldHit pbHit) &&
@@ -540,6 +588,14 @@ namespace IronFrontier.Presentation
             if (visualPool != null)
             {
                 visualPool.ShowImpactMarker(evt.WorldPoint, evt.HitKind == CombatHitKind.TrainingTarget);
+            }
+            if (_combatVfxPool != null)
+            {
+                _combatVfxPool.PlayImpact(evt.OwnerId != 0 ? evt.OwnerId : PlayerEntityId, evt.EventId != 0 ? evt.EventId : evt.ProjectileId, evt.WorldPoint, evt.WorldNormal, evt.HitKind);
+            }
+            if (_combatAudio != null)
+            {
+                _combatAudio.PlayImpact(evt.OwnerId != 0 ? evt.OwnerId : PlayerEntityId, evt.EventId != 0 ? evt.EventId : evt.ProjectileId, evt.WorldPoint, evt.HitKind);
             }
 
             if (evt.HitKind == CombatHitKind.TrainingTarget)

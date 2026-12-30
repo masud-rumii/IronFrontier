@@ -526,6 +526,7 @@ namespace IronFrontier.Networking
             {
                 if (_vehicleAuthority.AudioRig != null) _vehicleAuthority.AudioRig.SetEnginePowered(!neutralized);
                 if (_vehicleAuthority.VfxRig != null) _vehicleAuthority.VfxRig.SetEngineActive(!neutralized);
+                if (neutralized && _vehicleAuthority.VisualRig != null) _vehicleAuthority.VisualRig.ResetBarrelRecoil();
                 Debug.Log($"[CombatNet.Lifecycle] entity={CombatEntityId} neutralized={neutralized} enginePowered={!neutralized} exhaustActive={!neutralized}");
             }
 

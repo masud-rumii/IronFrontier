@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da63ad524e0be408bb6b018e9acced2b, type: 3}
+  m_Name: CombatAudioBank
+  m_EditorClassIdentifier: IronFrontier.Runtime.Presentation::IronFrontier.Presentation.CombatAudioBank
+  fireMain: {fileID: 8300000, guid: 80f305300ed52428db458098a47e015f, type: 3}
+  reloadLatch: {fileID: 8300000, guid: 561144a1ef5b14de4be682563b6296da, type: 3}
+  impactMetal: {fileID: 8300000, guid: 56adc509b818d401a9075e205f8cdb8e, type: 3}
+  impactGround: {fileID: 8300000, guid: b26ad4c291b38480cbdb5ead60ab5ee7, type: 3}
+  impactEnvironment: {fileID: 8300000, guid: 60193826904044b0b924cc31dd79eb65, type: 3}

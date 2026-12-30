@@ -1,3 +1,5 @@
+> **Legacy Template (Superseded).** Use the canonical Master Blueprint v1.0 templates in [docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/06-Templates/](../docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/06-Templates/RELEASE_REPORT.md) (`RELEASE_REPORT.md`, `QA_REPORT.json`, `REQUIREMENTS_TRACEABILITY.csv`, `OWNER_ACCEPTANCE.md`, `MILESTONE_SPECIFICATION.md`). Retained for historical reference.
+
 # Release report — [milestone / version]
 Date | Branch | Commit (if approved) | Unity version | OS/hardware
 

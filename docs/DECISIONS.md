@@ -123,3 +123,7 @@ Baseline decisions:
 - **Related milestone:** IF-010
 
 New entry format: ID, date, status (proposed/accepted/superseded), context, options, decision, consequences, approving owner, related milestone. Do not silently overwrite prior decisions.
+
+## Stage B Governance Adoption Note (2026-12-30)
+- **Master Blueprint v1.0 integrated** as immutable governance snapshot at `docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/` (all prior ADRs `ADR-001`–`ADR-017` preserved unchanged; crosswalk recorded in [REQUIREMENTS_CROSSWALK.csv](REQUIREMENTS_CROSSWALK.csv)).
+- **Status note on `ADR-014`–`ADR-016`:** Approved *in principle* (2026-12-28) and exercised through `v0.18.4`–`v0.22` (`IF-011-NETWORK-CONTRACT.md` implemented for `IF-011` DTOs `10/28/32/20 B`). Formal promotion of `ADR-014`–`ADR-016` from *accepted in principle* to *accepted* requires explicit architect sign-off during Phase 3 closeout (do not retroactively rewrite prior entries).

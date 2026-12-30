@@ -1,0 +1,168 @@
+{
+  "template": true,
+  "schema_version": "1.0",
+  "blueprint_version": "1.0",
+  "run_id": null,
+  "milestone": null,
+  "candidate": {
+    "version": null,
+    "git_commit": null,
+    "dirty_diff_sha256": null,
+    "branch": null,
+    "path": null,
+    "build_manifest_sha256": null,
+    "launcher_sha256": null
+  },
+  "environment": {
+    "utc_started": null,
+    "host_os": null,
+    "hardware": null,
+    "unity_version": null,
+    "package_lock_sha256": null,
+    "resolution": null,
+    "quality_preset": null,
+    "render_scale": null,
+    "frame_cap": null,
+    "vsync": null
+  },
+  "suites": [
+    {
+      "id": "smoke",
+      "status": "PENDING",
+      "required": null,
+      "command": null,
+      "exit_code": null,
+      "evidence": []
+    },
+    {
+      "id": "gameplay",
+      "status": "PENDING",
+      "required": null,
+      "command": null,
+      "exit_code": null,
+      "evidence": []
+    },
+    {
+      "id": "presentation",
+      "status": "PENDING",
+      "required": null,
+      "command": null,
+      "exit_code": null,
+      "evidence": []
+    },
+    {
+      "id": "multiplayer",
+      "status": "PENDING",
+      "required": null,
+      "command": null,
+      "exit_code": null,
+      "evidence": []
+    },
+    {
+      "id": "performance",
+      "status": "PENDING",
+      "required": null,
+      "command": null,
+      "exit_code": null,
+      "evidence": []
+    },
+    {
+      "id": "release",
+      "status": "PENDING",
+      "required": null,
+      "command": null,
+      "exit_code": null,
+      "evidence": []
+    }
+  ],
+  "scenarios": [],
+  "requirements": [],
+  "metrics": {
+    "comparability_notes": null,
+    "runs": []
+  },
+  "gates": [
+    {
+      "id": "G01",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G02",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G03",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G04",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G05",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G06",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G07",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G08",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G09",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    },
+    {
+      "id": "G10",
+      "status": "PENDING",
+      "evidence": [],
+      "reason": null,
+      "approval_ref": null
+    }
+  ],
+  "defects": [],
+  "capability_blockers": [],
+  "artifacts": [],
+  "owner_acceptance": {
+    "status": "PENDING",
+    "build_id": null,
+    "reviewer": null,
+    "date": null,
+    "notes": null
+  },
+  "release_state": "IN_PROGRESS",
+  "overall_status": "PENDING"
+}

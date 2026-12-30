@@ -32,3 +32,10 @@ Pure C# gameplay state separated strictly from Unity presentation and HUD. Zero 
 - **Reset key policy:** **`F5`** performs full training restart in `CombatTest.unity` (resets weapon, projectile pool, visual pool, 6 targets, and Abrams to spawn). **`R`** remains preserved in `TrackedAimTest.unity` (`allowRKeyReset = true` default).
 - **Pool exhaustion policy:** Both simulation and visual pools hold **`64`** slots. When full, `TryFire` returns `FireRejectReason.PoolExhausted`, increments `PoolExhaustedCount`, does **not** overwrite in-flight projectiles, does **not** consume cooldown, and does **not** increment `ShotsFired`.
 - **Barrel-obstruction pre-sweep:** Sweeps `trunnionPos → muzzlePos` before spawning so a barrel intersecting close cover cannot shoot through walls.
+
+---
+
+## 3. IF-011 – IF-013 Extensions (`v0.20`–`v0.24`)
+- **Health, Damage & Contact (`v0.20`–`v0.20.3`, accepted):** Abstract `EntityHealthSimulator` / `DamageProfile` (`1000 HP` vehicle, `500 HP` target, `250 HP` damage), `10`-slot world-anchored overhead HP (`<= 160 m`, LOS-gated), dynamic visual-only `AimDispersionSimulator`, unified `WeaponProfile.DefaultMaxRangeM = 280f`, fixed `60 Hz` client cosmetic projectile stepping, and controlled `VehicleContactResolver` pushing (no contact damage).
+- **Combat Audio & Procedural VFX (`v0.22`, accepted):** `CombatPresentationProfile`, `CombatVfxPool`, `CombatAudioCoordinator` (`5` CC0 clips), barrel recoil, and subtle camera kick. See [IF-012.md](releases/IF-012.md).
+- **Destruction, Spectator & Respawn (`v0.24`, `IN_PROGRESS`):** `VehicleLifecycleStateMachine` (`Active`/`Neutralized`/`Destroyed`/`Respawning`, generation-guarded dedupe), `RespawnPolicy` (`Training` 5 s timed respawn vs `Elimination` no-respawn), `SpectatorEligibility`, `DestructionVfxPool` (`4`-slot bounded selective Mirza Beig flipbooks), and `combat_tank_explosion.wav` (`unfa 231765`, CC0). Offline `CombatTrainingController` invokes destruction VFX/audio on zero HP, while timed auto-respawn and spectator switching currently execute in multiplayer `CombatNetworkSessionController` only (offline reset via `F5`). See [IF-013.md](releases/IF-013.md).

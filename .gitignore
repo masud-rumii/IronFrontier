@@ -51,9 +51,10 @@ ExportedObj/
 sysinfo.txt
 *.stackdump
 
-# Builds & local logs outside Game/
+# Builds, QA reports & local logs outside Game/
 [Bb]uilds/
 [Ll]ogs/
+Tools/QA/Reports/
 *.apk
 *.aab
 *.unitypackage

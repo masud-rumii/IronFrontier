@@ -1,3 +1,5 @@
+> **Historical Phase 1 Document (Superseded for current asset policy).** Canonical asset acquisition and compliance rules are now in [docs/Blueprint/IronFrontier-Master-Blueprint-v1.0/03-Engineering/ASSET_POLICY.md](Blueprint/IronFrontier-Master-Blueprint-v1.0/03-Engineering/ASSET_POLICY.md). The living provenance register remains [templates/ASSET_REGISTER.csv](../templates/ASSET_REGISTER.csv). Retained below as historical record.
+
 # Asset strategy — zero purchase budget
 Phase 1 needs primitives, terrain, URP materials and basic lighting; no external assets required. Later sourcing priority: one realistic tank with separate hull, turret, barrel, wheels/tracks and correct pivots; terrain PBR textures; rocks and cliffs; trees, shrubs and grasses; modular buildings, road/ground props, barriers and debris; sky/HDRI; vehicle and ambience audio; dust/smoke/explosion VFX; UI icons/fonts. Do not bulk download or import until the relevant milestone requests them.
 

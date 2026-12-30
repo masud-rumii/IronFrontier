@@ -52,6 +52,7 @@ namespace IronFrontier.Presentation
         [Range(0f, 1f)] public float metalImpactVolume = 0.65f;
         [Range(0f, 1f)] public float groundImpactVolume = 0.58f;
         [Range(0f, 1f)] public float envImpactVolume = 0.28f;
+        [Range(0f, 1f)] public float explosionVolume = 0.78f;
         public float minAudioDistM = 12f;
         public float maxAudioDistM = 160f;
 

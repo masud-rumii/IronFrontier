@@ -29,6 +29,10 @@ namespace IronFrontier.UI
 
         private readonly StringBuilder _sb = new StringBuilder(192);
         private float _refreshTimer;
+        private GameObject _spectatorBannerRoot;
+        private Text _spectatorTitleText;
+        private Text _spectatorSubText;
+        public bool IsOfflineSpectatorBannerVisible => _spectatorBannerRoot != null && _spectatorBannerRoot.activeSelf;
 
         public string CurrentStatusText => statusText != null ? statusText.text : string.Empty;
         public string CurrentHitBannerText => hitBannerText != null && hitBannerText.gameObject.activeSelf ? hitBannerText.text : string.Empty;
@@ -54,6 +58,50 @@ namespace IronFrontier.UI
             if (combatController == null) combatController = FindAnyObjectByType<CombatTrainingController>();
             if (diagnosticsHud == null) diagnosticsHud = FindAnyObjectByType<VehicleAudioVfxDiagnosticsHud>();
             BindUiBlockCheck();
+            EnsureOfflineSpectatorBanner();
+        }
+
+        private void EnsureOfflineSpectatorBanner()
+        {
+            if (_spectatorBannerRoot != null) return;
+            Canvas canvas = GetComponentInParent<Canvas>();
+            Transform parent = canvas != null ? canvas.transform : transform;
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _spectatorBannerRoot = new GameObject("OfflineSpectatorBanner", typeof(RectTransform), typeof(Image));
+            _spectatorBannerRoot.transform.SetParent(parent, false);
+            var bg = _spectatorBannerRoot.GetComponent<Image>();
+            bg.color = new Color(0.05f, 0.07f, 0.10f, 0.78f);
+            bg.raycastTarget = false;
+            var rt = bg.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -24f);
+            rt.sizeDelta = new Vector2(440f, 58f);
+
+            var tGo = new GameObject("Title", typeof(RectTransform), typeof(Text));
+            tGo.transform.SetParent(_spectatorBannerRoot.transform, false);
+            _spectatorTitleText = tGo.GetComponent<Text>();
+            _spectatorTitleText.font = font;
+            _spectatorTitleText.fontSize = 15;
+            _spectatorTitleText.fontStyle = FontStyle.Bold;
+            _spectatorTitleText.alignment = TextAnchor.MiddleCenter;
+            _spectatorTitleText.color = new Color(1.0f, 0.85f, 0.35f, 1f);
+            _spectatorTitleText.raycastTarget = false;
+            var trt = _spectatorTitleText.rectTransform;
+            trt.anchorMin = new Vector2(0f, 0.45f); trt.anchorMax = new Vector2(1f, 1f); trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
+
+            var sGo = new GameObject("Sub", typeof(RectTransform), typeof(Text));
+            sGo.transform.SetParent(_spectatorBannerRoot.transform, false);
+            _spectatorSubText = sGo.GetComponent<Text>();
+            _spectatorSubText.font = font;
+            _spectatorSubText.fontSize = 13;
+            _spectatorSubText.alignment = TextAnchor.MiddleCenter;
+            _spectatorSubText.color = Color.white;
+            _spectatorSubText.raycastTarget = false;
+            var srt = _spectatorSubText.rectTransform;
+            srt.anchorMin = new Vector2(0f, 0f); srt.anchorMax = new Vector2(1f, 0.52f); srt.offsetMin = Vector2.zero; srt.offsetMax = Vector2.zero;
+            _spectatorBannerRoot.SetActive(false);
         }
 
         private void BindUiBlockCheck()
@@ -124,6 +172,22 @@ namespace IronFrontier.UI
                 if (showHit)
                 {
                     hitBannerText.text = $"HIT! Target #{combatController.LastHitTargetId} ({combatController.LastHitDistanceM:F0} m)";
+                }
+            }
+
+            if (_spectatorBannerRoot != null)
+            {
+                bool showSpec = combatController.IsOfflineSpectating || combatController.PlayerLifecycle.IsDestroyedOrRespawning;
+                if (_spectatorBannerRoot.activeSelf != showSpec) _spectatorBannerRoot.SetActive(showSpec);
+                if (showSpec)
+                {
+                    _spectatorTitleText.text = $"SPECTATING · {combatController.GetOfflineSpectatedLabel()}";
+                    string respawnStr = combatController.ActiveRespawnPolicy.respawnEnabled
+                        ? (combatController.PlayerLifecycle.State == VehicleLifecycleState.Respawning
+                            ? "RESPAWNING (waiting for clear spawn)"
+                            : $"RESPAWN IN {combatController.PlayerLifecycle.RespawnRemainingSeconds:F1} s")
+                        : "NO RESPAWN (F5 Reset)";
+                    _spectatorSubText.text = $"[Q / E] Switch Target  ·  {respawnStr}";
                 }
             }
         }

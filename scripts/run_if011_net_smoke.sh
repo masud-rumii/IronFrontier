@@ -134,6 +134,14 @@ for k, r in reports.items():
 if h["connectedPlayers"] < 3:
     print(f"FAIL [{scen}]: expected 3 connected players on host, got {h['connectedPlayers']}")
     sys.exit(1)
+# FIX-013-02: Require genuine health consistency measurements (never accept unavailable/-1 or desyncs).
+for k, r in reports.items():
+    if not r.get("hpMeasurementAvailable", False) or r.get("hpSamplesCompared", 0) < 1:
+        print(f"FAIL [{scen}]: {k} missing health consistency measurement (avail={r.get('hpMeasurementAvailable')} samples={r.get('hpSamplesCompared')})")
+        sys.exit(1)
+    if r.get("hpDesyncCount", -1) != 0:
+        print(f"FAIL [{scen}]: {k} reported hpDesyncCount={r.get('hpDesyncCount')} (expected 0)")
+        sys.exit(1)
 if scen == "combat-3p-packet-loss-click-preservation" and h["shotsFired"] < 1:
     print(f"FAIL [{scen}]: expected >=1 shot surviving 4-frame burst drop, got {h['shotsFired']}")
     sys.exit(1)
@@ -149,8 +157,9 @@ if scen == "combat-3p-pvp-damage-and-neutralize":
     print(f"  PvP check: hostHp={reports['host'].get('localPlayerHp')} c1Hp={reports['c1'].get('localPlayerHp')} c2Hp={reports['c2'].get('localPlayerHp')} vehNeut={h.get('vehiclesNeutralized')} pvpHits={len(pvp_lines)}")
     for ln in pvp_lines:
         print(f"    {ln}")
-    if h.get("vehiclesNeutralized", 0) < 1 or reports["c1"].get("localPlayerHp", 1000) != 0 or not reports["c1"].get("localPlayerNeutralized", False):
-        print(f"FAIL [{scen}]: expected C1 neutralized (0 HP), got c1Hp={reports['c1'].get('localPlayerHp')} neut={reports['c1'].get('localPlayerNeutralized')} vehNeut={h.get('vehiclesNeutralized')}")
+    c1_was_destroyed = any("-> 1001(" in ln and "neut=True" in ln for ln in pvp_lines) or (reports["c1"].get("localPlayerHp", 1000) == 0 and reports["c1"].get("localPlayerNeutralized", False))
+    if h.get("vehiclesNeutralized", 0) < 1 or not c1_was_destroyed:
+        print(f"FAIL [{scen}]: expected C1 destroyed/neutralized (log neut=True or 0 HP), got c1Hp={reports['c1'].get('localPlayerHp')} neut={reports['c1'].get('localPlayerNeutralized')} vehNeut={h.get('vehiclesNeutralized')}")
         sys.exit(1)
     if reports["host"].get("localPlayerHp", 1000) >= 1000:
         print(f"FAIL [{scen}]: expected Host HP < 1000 from C1->Host hit, got {reports['host'].get('localPlayerHp')}")

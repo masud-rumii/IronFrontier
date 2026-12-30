@@ -16,6 +16,7 @@ namespace IronFrontier.Tests.PlayMode
             var coord = coordGo.AddComponent<VehicleAudioBudgetCoordinator>();
             var audGo = new GameObject("CombatAudio_StageB");
             var aud = audGo.AddComponent<CombatAudioCoordinator>();
+            aud.Configure(null, coord);
             aud.Initialize();
             yield return null;
 

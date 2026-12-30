@@ -158,6 +158,21 @@ namespace IronFrontier.Networking
             }
         }
 
+        public void ResetAuthoritativePose(Vector3 groundBasePosition, float yawDegrees)
+        {
+            if (!IsServer || _simulator == null) return;
+            _simulator.ResetState(groundBasePosition, yawDegrees, snapToStaticSag: true);
+            _pendingServerCommand = TrackedAimDriveCommand.NeutralKeepAim(_pendingServerCommand.Sequence);
+            _prevAuthState = _simulator.CurrentState;
+            _currAuthState = _prevAuthState;
+            _lastPresentedState = _currAuthState;
+            _lastAuthTickTime = Time.realtimeSinceStartupAsDouble;
+            _hasAuthPose = true;
+            _tickPublishCounter = 0;
+            PublishSnapshotNow();
+            ApplyCoherentVisualState(in _currAuthState, 0f);
+        }
+
         public void SetAutoDriveAndAim(bool active, Vector2 move, bool brake, bool hasAim, float aimYawWorldDeg, float aimPitchWorldDeg)
         {
             _hasAutoOverride = active;

@@ -15,5 +15,6 @@ namespace IronFrontier.Presentation
         public AudioClip impactMetal;
         public AudioClip impactGround;
         public AudioClip impactEnvironment;
+        public AudioClip tankExplosion;
     }
 }

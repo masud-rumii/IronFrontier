@@ -25,7 +25,9 @@ namespace IronFrontier.Networking
         public float averageFps;
         public float p99FrameTimeMs;
         public float avgCombatSimCpuMs;
-        public long combatSimGcAllocBytes;
+        public long processManagedHeapDeltaBytes;
+        public bool combatSimGcMeasurementAvailable;
+        public long combatSimGcAllocBytes; // -1 when unavailable (use CombatStandaloneBenchmark/AbramsStandaloneBenchmark)
         public long hostTxPayloadPerRecipientBytes;
         public long aggregateHostTxPayloadBytes;
         public long clientTxPayloadBytes;
@@ -50,7 +52,10 @@ namespace IronFrontier.Networking
         public int redundantPressEchoCount;
         public int unauthorizedCount;
         public int duplicateHitEventsClient;
-        public int hpDesyncCount;
+        public bool hpMeasurementAvailable;
+        public int hpSamplesCompared;
+        public int hpDesyncCount; // -1 when unavailable (never hardcoded 0)
+        public int hpTransientDelayCount;
         public int arenaResetCount;
         public long processRssBytes;
         public int errorCount;
@@ -79,6 +84,19 @@ namespace IronFrontier.Networking
         [Header("Abstract Profiles")]
         [SerializeField] private WeaponProfile weaponProfile = new WeaponProfile();
         [SerializeField] private DamageProfile damageProfile = new DamageProfile();
+        [SerializeField] private RespawnPolicy respawnPolicy = RespawnPolicy.CreateTrainingDefault();
+        public RespawnPolicy ActiveRespawnPolicy => respawnPolicy ?? (respawnPolicy = RespawnPolicy.CreateTrainingDefault());
+
+        private DestructionVfxPool _destructionVfxPool;
+        private readonly List<SpectatorCandidate> _spectatorCandidates = new List<SpectatorCandidate>(8);
+        private bool _isLocalSpectating;
+        private ulong _spectateTargetEntityId;
+        public bool IsLocalSpectating => _isLocalSpectating;
+        public ulong SpectateTargetEntityId => _spectateTargetEntityId;
+        public DestructionVfxPool DestructionVfxPool => _destructionVfxPool;
+        public int VehiclesDestroyedCount { get; private set; }
+        public int VehiclesRespawnedCount { get; private set; }
+        public int SpectatorTargetSwitches { get; private set; }
 
         private readonly List<CombatNetworkVehicleAuthority> _vehicles = new List<CombatNetworkVehicleAuthority>(4);
         private readonly Dictionary<uint, CombatNetworkVehicleAuthority> _vehicleByEntityId = new Dictionary<uint, CombatNetworkVehicleAuthority>(8);
@@ -105,6 +123,7 @@ namespace IronFrontier.Networking
         private uint _serverTick;
         private uint _arenaResetEpoch = 1u;
         private int _periodicPublishTickCounter;
+        private int _baselineResyncCountdown;
         private int _nextTeamSlot;
         private int _errorCount;
         private string _firstError = string.Empty;
@@ -268,8 +287,10 @@ namespace IronFrontier.Networking
             _clientCosmeticProjectileSim?.Reset();
             visualPool?.ClearAll();
             _combatVfxPool?.ClearAll();
+            _destructionVfxPool?.ClearAll();
             _combatAudio?.StopAll();
             _reloadCuePlayedLocal = false;
+            ExitSpectatorMode();
             if (_aimCam != null) _aimCam.ClearFiringCameraKick();
             for (int i = 0; i < _vehicles.Count; i++)
             {
@@ -293,8 +314,11 @@ namespace IronFrontier.Networking
             _vehicleByEntityId[entityId] = veh;
             SortVehiclesAscending();
 
-            // Send silent baseline sync for all existing vehicles + practice targets to all clients.
+            // Send silent baseline sync immediately AND schedule a delayed resync (~0.5 s = 30 ticks)
+            // so late-joining clients whose NetworkVariable _combatEntityIdNet arrives slightly after
+            // OnNetworkSpawn always receive a reliable baseline health anchor (FIX-013-02).
             BroadcastBaselineSnapshots();
+            _baselineResyncCountdown = 30;
         }
 
         public void RegisterClientVehicle(CombatNetworkVehicleAuthority veh)
@@ -311,6 +335,12 @@ namespace IronFrontier.Networking
             if (id != 0)
             {
                 _vehicleByEntityId.Remove(id);
+                // FIX-013-03: immediately clear any active destruction fire/smoke/lights/dedupe for the disconnected entity.
+                _destructionVfxPool?.ClearForEntity(id);
+                if (_isLocalSpectating && _spectateTargetEntityId == id)
+                {
+                    CycleSpectatorTarget(0);
+                }
                 // Bounded retired-ID bookkeeping (max 256 FIFO).
                 if (_retiredEntityIds.Count >= CombatNetworkProtocol.MaxRetiredEntityIds)
                 {
@@ -423,7 +453,7 @@ namespace IronFrontier.Networking
             // Ensure every CombatHitbox BoxCollider matches its tank's exact authoritative pose this tick.
             Physics.SyncTransforms();
 
-            // 1. Process combat intents in deterministic ascending CombatEntityId order.
+            // 1. Process combat intents and lifecycle timers in deterministic ascending CombatEntityId order.
             for (int i = 0; i < _vehicles.Count; i++)
             {
                 CombatNetworkVehicleAuthority v = _vehicles[i];
@@ -433,6 +463,25 @@ namespace IronFrontier.Networking
                 if (v.CombatEntityId != 0 && !_vehicleByEntityId.ContainsKey(v.CombatEntityId))
                 {
                     _vehicleByEntityId[v.CombatEntityId] = v;
+                }
+
+                // Authoritative destruction/respawn lifecycle step (independent of presentation).
+                v.ServerTickLifecycle(fixedDt, out bool lcEnteredDestroyed, out uint lcDestEvtId, out bool lcReadyToRespawn);
+                if (lcEnteredDestroyed)
+                {
+                    VehiclesDestroyedCount++;
+                    Vector3 dPos = v.VehicleAuthority != null ? v.VehicleAuthority.transform.position : v.transform.position;
+                    BroadcastDestructionClientRpc(v.CombatEntityId, v.DisplayLifecycleGeneration, lcDestEvtId, dPos, _arenaResetEpoch);
+                }
+                if (lcReadyToRespawn && vehicleSession != null)
+                {
+                    if (vehicleSession.TrySelectSafeRespawnPosition(v.VehicleAuthority, projectileHitMask, out Vector3 sPos, out float sYaw))
+                    {
+                        v.ServerCompleteRespawn(sPos, sYaw);
+                        VehiclesRespawnedCount++;
+                        BroadcastRespawnClientRpc(v.CombatEntityId, v.DisplayLifecycleGeneration, sPos, sYaw, _arenaResetEpoch);
+                        BroadcastVehicleHealthReliable(v, isBaseline: false);
+                    }
                 }
 
                 if (!v.TryConsumeServerCombatStep(fixedDt, now, out bool wantsFire, out bool isFreshPress))
@@ -495,7 +544,15 @@ namespace IronFrontier.Networking
             _cliSimCpuSumMs += _simWatch.Elapsed.TotalMilliseconds;
             _cliSimCpuSamples++;
 
-            // 3. Periodic 10 Hz unreliable vehicle health/reload snapshots.
+            // 3. Periodic 10 Hz unreliable vehicle health/reload snapshots + delayed late-join baseline resync.
+            if (_baselineResyncCountdown > 0)
+            {
+                _baselineResyncCountdown--;
+                if (_baselineResyncCountdown == 0)
+                {
+                    BroadcastBaselineSnapshots();
+                }
+            }
             _periodicPublishTickCounter++;
             if (_periodicPublishTickCounter >= 6) // 60 Hz / 6 = 10 Hz
             {
@@ -554,12 +611,17 @@ namespace IronFrontier.Networking
                     TotalDamageDealt += dr.AppliedDamage;
                     if (attackerVeh != null) attackerVeh.RecordServerHit(dr.AppliedDamage);
                     Debug.Log($"[CombatNet.PvP] HIT {attackerId}(T{atkTeam}) -> {targetId}(T{targetVeh.TeamId}) dmg={dr.AppliedDamage} hp={dr.PreviousHp}->{dr.CurrentHp} neut={dr.BecameNeutralized}");
-                    if (dr.BecameNeutralized)
+                if (dr.BecameNeutralized)
+                {
+                    flags |= CombatHitEventNet.FlagBecameNeutralized;
+                    VehiclesNeutralized++;
+                    if (targetVeh.ServerOnZeroHealth(out bool enteredDestroyed, out uint destEventId) && enteredDestroyed)
                     {
-                        flags |= CombatHitEventNet.FlagBecameNeutralized;
-                        VehiclesNeutralized++;
-                        targetVeh.ApplyServerNeutralizedLockout();
+                        VehiclesDestroyedCount++;
+                        Vector3 dPos = targetVeh.VehicleAuthority != null ? targetVeh.VehicleAuthority.transform.position : targetVeh.transform.position;
+                        BroadcastDestructionClientRpc(targetVeh.CombatEntityId, targetVeh.DisplayLifecycleGeneration, destEventId, dPos, _arenaResetEpoch);
                     }
+                }
                     BroadcastVehicleHealthReliable(targetVeh, isBaseline: false);
                 }
             }
@@ -684,6 +746,11 @@ namespace IronFrontier.Networking
                 _combatVfxPool = CombatVfxPool.FindOrCreateInScene();
                 _combatVfxPool.Initialize();
             }
+            if (_destructionVfxPool == null)
+            {
+                _destructionVfxPool = DestructionVfxPool.FindOrCreateInScene();
+                _destructionVfxPool.Initialize();
+            }
             if (_combatAudio == null)
             {
                 _combatAudio = CombatAudioCoordinator.FindOrCreateInScene();
@@ -795,6 +862,112 @@ namespace IronFrontier.Networking
         }
 
         [Rpc(SendTo.Everyone, Delivery = RpcDelivery.Reliable)]
+        private void BroadcastDestructionClientRpc(uint entityId, uint generation, uint destEventId, Vector3 worldPos, uint epoch)
+        {
+            if (epoch < _arenaResetEpoch || entityId == 0 || destEventId == 0) return;
+            EnsureVehicleLookupPopulated();
+            EnsureCombatPresentationBound();
+            if (!_vehicleByEntityId.TryGetValue(entityId, out CombatNetworkVehicleAuthority veh) || veh == null) return;
+            if (!veh.ApplyClientDestructionPresentation(generation, destEventId)) return;
+
+            Transform follow = veh.VehicleAuthority != null ? veh.VehicleAuthority.transform : veh.transform;
+            RespawnPolicy rp = ActiveRespawnPolicy;
+            _destructionVfxPool?.PlayDestruction(entityId, destEventId, worldPos, follow, rp.burningWreckDurationSeconds, rp.extinguishedSmokeTailSeconds);
+            bool isLocal = veh.IsOwner;
+            _combatAudio?.PlayTankExplosion(entityId, destEventId, worldPos, isLocal);
+            if (isLocal && _aimCam != null && !_isLocalSpectating)
+            {
+                _aimCam.AddFiringCameraKick(1.6f, 0.32f, 0.45f);
+                EnterSpectatorMode();
+            }
+            else if (_aimCam != null)
+            {
+                float d = Vector3.Distance(_aimCam.transform.position, worldPos);
+                if (d < 45f) _aimCam.AddFiringCameraKick(Mathf.Lerp(1.1f, 0.2f, d / 45f), 0.16f, 0.30f);
+            }
+        }
+
+        [Rpc(SendTo.Everyone, Delivery = RpcDelivery.Reliable)]
+        private void BroadcastRespawnClientRpc(uint entityId, uint newGeneration, Vector3 spawnPos, float spawnYaw, uint epoch)
+        {
+            if (epoch < _arenaResetEpoch || entityId == 0) return;
+            EnsureVehicleLookupPopulated();
+            EnsureCombatPresentationBound();
+            _destructionVfxPool?.ClearForEntity(entityId);
+            if (_vehicleByEntityId.TryGetValue(entityId, out CombatNetworkVehicleAuthority veh) && veh != null)
+            {
+                veh.ApplyClientRespawnPresentation(newGeneration);
+                if (veh.IsOwner)
+                {
+                    ExitSpectatorMode();
+                    if (_aimCam != null && veh.VehicleAuthority != null)
+                    {
+                        _aimCam.BindVehicle(veh.VehicleAuthority.CameraTarget, veh.VehicleAuthority.TurretPivot, veh.VehicleAuthority.transform);
+                    }
+                }
+            }
+        }
+
+        public void EnterSpectatorMode()
+        {
+            _isLocalSpectating = true;
+            _spectateTargetEntityId = 0;
+            CycleSpectatorTarget(0);
+        }
+
+        public void ExitSpectatorMode()
+        {
+            if (!_isLocalSpectating) return;
+            _isLocalSpectating = false;
+            _spectateTargetEntityId = 0;
+            CombatNetworkVehicleAuthority local = FindLocalVehicle();
+            if (local != null && local.VehicleAuthority != null && _aimCam != null)
+            {
+                _aimCam.BindVehicle(local.VehicleAuthority.CameraTarget, local.VehicleAuthority.TurretPivot, local.VehicleAuthority.transform);
+            }
+        }
+
+        public bool CycleSpectatorTarget(int stepOffset)
+        {
+            CombatNetworkVehicleAuthority local = FindLocalVehicle();
+            ulong localId = local != null ? local.CombatEntityId : 0UL;
+            byte localTeam = local != null ? local.TeamId : (byte)0;
+            _spectatorCandidates.Clear();
+            for (int i = 0; i < _vehicles.Count; i++)
+            {
+                CombatNetworkVehicleAuthority v = _vehicles[i];
+                if (v == null || !v.IsSpawned) continue;
+                bool active = !v.IsDisplayDestroyedOrRespawning && !v.IsDisplayNeutralized;
+                _spectatorCandidates.Add(new SpectatorCandidate(v.CombatEntityId, v.TeamId, active, isConnected: true));
+            }
+
+            if (!SpectatorEligibility.TrySelectTarget(_spectatorCandidates, localId, localTeam, ActiveRespawnPolicy.allowSpectateEnemies, _spectateTargetEntityId, stepOffset, out ulong chosen))
+            {
+                _spectateTargetEntityId = 0;
+                return false;
+            }
+
+            if (chosen != _spectateTargetEntityId)
+            {
+                _spectateTargetEntityId = chosen;
+                SpectatorTargetSwitches++;
+                if (_vehicleByEntityId.TryGetValue((uint)chosen, out CombatNetworkVehicleAuthority tgt) && tgt != null && tgt.VehicleAuthority != null && _aimCam != null)
+                {
+                    _aimCam.BindVehicle(tgt.VehicleAuthority.CameraTarget, tgt.VehicleAuthority.TurretPivot, tgt.VehicleAuthority.transform);
+                }
+            }
+            return true;
+        }
+
+        public string GetSpectatedTargetLabel()
+        {
+            if (_spectateTargetEntityId == 0) return "NO SURVIVING VEHICLES";
+            if (_vehicleByEntityId.TryGetValue((uint)_spectateTargetEntityId, out CombatNetworkVehicleAuthority tgt) && tgt != null)
+                return $"Team {tgt.TeamId} (ID {tgt.CombatEntityId})";
+            return $"ID {_spectateTargetEntityId}";
+        }
+
+        [Rpc(SendTo.Everyone, Delivery = RpcDelivery.Reliable)]
         private void BroadcastArenaResetClientRpc(uint newEpoch)
         {
             if (newEpoch <= _arenaResetEpoch && !IsServer) return;
@@ -808,8 +981,10 @@ namespace IronFrontier.Networking
             _clientCosmeticAccum = 0f;
             visualPool?.ClearAll();
             _combatVfxPool?.ClearAll();
+            _destructionVfxPool?.ClearAll();
             _combatAudio?.StopAll();
             _reloadCuePlayedLocal = false;
+            ExitSpectatorMode();
             if (_aimCam != null) _aimCam.ClearFiringCameraKick();
             for (int i = 0; i < _vehicles.Count; i++)
             {
@@ -859,9 +1034,31 @@ namespace IronFrontier.Networking
             float dt = Time.unscaledDeltaTime;
             if (LastClientHitShowTimer > 0f) LastClientHitShowTimer = Mathf.Max(0f, LastClientHitShowTimer - dt);
 
-            // Play the single reload-latch cue once per local reload cycle (skipped while neutralized).
+            // Play the single reload-latch cue once per local reload cycle (skipped while neutralized/destroyed).
             CombatNetworkVehicleAuthority localVeh = FindLocalVehicle();
-            if (localVeh != null && !localVeh.IsDisplayNeutralized && localVeh.DisplayReloadState == ReloadState.Reloading)
+            if (localVeh != null && localVeh.IsDisplayDestroyedOrRespawning)
+            {
+                if (!_isLocalSpectating) EnterSpectatorMode();
+                // Ensure current spectated target is still alive & connected; handle Q/E switching.
+                int step = 0;
+                if (UnityEngine.InputSystem.Keyboard.current != null)
+                {
+                    if (UnityEngine.InputSystem.Keyboard.current.qKey.wasPressedThisFrame) step = -1;
+                    else if (UnityEngine.InputSystem.Keyboard.current.eKey.wasPressedThisFrame) step = 1;
+                }
+                if (step != 0 || _spectateTargetEntityId == 0 ||
+                    !_vehicleByEntityId.TryGetValue((uint)_spectateTargetEntityId, out CombatNetworkVehicleAuthority stgt) ||
+                    stgt == null || !stgt.IsSpawned || stgt.IsDisplayDestroyedOrRespawning)
+                {
+                    CycleSpectatorTarget(step);
+                }
+            }
+            else if (_isLocalSpectating)
+            {
+                ExitSpectatorMode();
+            }
+
+            if (localVeh != null && !localVeh.IsDisplayNeutralized && !localVeh.IsDisplayDestroyedOrRespawning && localVeh.DisplayReloadState == ReloadState.Reloading)
             {
                 if (!_reloadCuePlayedLocal && localVeh.DisplayReloadRemainingSec <= 1.05f)
                 {
@@ -1037,6 +1234,7 @@ namespace IronFrontier.Networking
 
             int remoteClients = NetworkManager != null ? Mathf.Max(0, NetworkManager.ConnectedClientsIds.Count - 1) : 0;
             int badProto = 0, resFlags = 0, rateLim = 0, stale = 0, redEcho = 0, unauth = 0, dropped = 0;
+            int hpSamples = 0, hpDesync = 0, hpTransient = 0;
             int minVehHp = DamageProfile.DefaultVehicleMaxHealth;
             long clientTx = 0;
             CombatNetworkVehicleAuthority localV = FindLocalVehicle();
@@ -1044,6 +1242,10 @@ namespace IronFrontier.Networking
             {
                 var v = _vehicles[i];
                 if (v == null) continue;
+                v.VerifyHealthConsistency(isReliableAnchor: true);
+                hpSamples += v.HealthSamplesCompared;
+                hpDesync += v.HealthDesyncEvents;
+                hpTransient += v.HealthTransientDelays;
                 int vHp = IsServer && v.ServerHealthSim != null ? v.ServerHealthSim.CurrentHp : v.DisplayCurrentHp;
                 if (vHp < minVehHp) minVehHp = vHp;
                 badProto += v.ServerValidator.BadProtocolCount;
@@ -1055,6 +1257,7 @@ namespace IronFrontier.Networking
                 dropped += v.ClientDroppedIntentsCount;
                 clientTx += v.ClientTxBytes;
             }
+            bool hpAvail = hpSamples > 0;
 
             _cliFrameMs.Sort();
             float p99 = _cliFrameMs.Count > 0 ? _cliFrameMs[Mathf.Clamp((int)(_cliFrameMs.Count * 0.99f), 0, _cliFrameMs.Count - 1)] : 0f;
@@ -1074,7 +1277,9 @@ namespace IronFrontier.Networking
                 averageFps = _cliFrameCount / dur,
                 p99FrameTimeMs = p99,
                 avgCombatSimCpuMs = _cliSimCpuSamples > 0 ? (float)(_cliSimCpuSumMs / _cliSimCpuSamples) : 0f,
-                combatSimGcAllocBytes = Math.Max(0L, GC.GetTotalMemory(false) - _cliSimGcStart),
+                processManagedHeapDeltaBytes = Math.Max(0L, GC.GetTotalMemory(false) - _cliSimGcStart),
+                combatSimGcMeasurementAvailable = false,
+                combatSimGcAllocBytes = -1L,
                 hostTxPayloadPerRecipientBytes = remoteClients > 0 ? AggregateHostTxBytes / remoteClients : 0,
                 aggregateHostTxPayloadBytes = AggregateHostTxBytes,
                 clientTxPayloadBytes = clientTx,
@@ -1099,7 +1304,10 @@ namespace IronFrontier.Networking
                 redundantPressEchoCount = redEcho,
                 unauthorizedCount = unauth,
                 duplicateHitEventsClient = ClientDuplicateHits,
-                hpDesyncCount = 0,
+                hpMeasurementAvailable = hpAvail,
+                hpSamplesCompared = hpSamples,
+                hpDesyncCount = hpAvail ? hpDesync : -1,
+                hpTransientDelayCount = hpTransient,
                 arenaResetCount = ArenaResetCount,
                 processRssBytes = rss,
                 errorCount = _errorCount,

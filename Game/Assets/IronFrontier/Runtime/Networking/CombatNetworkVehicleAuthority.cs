@@ -25,9 +25,16 @@ namespace IronFrontier.Networking
             0u, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<byte> _teamIdNet = new NetworkVariable<byte>(
             0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<byte> _lifecycleStateNet = new NetworkVariable<byte>(
+            (byte)VehicleLifecycleState.Active, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<uint> _lifecycleGenNet = new NetworkVariable<uint>(
+            1u, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<float> _respawnRemNet = new NetworkVariable<float>(
+            0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
         private readonly CombatFireIntentValidator _serverValidator = new CombatFireIntentValidator();
         private readonly CombatInputRedundancyTracker _clientRedundancy = new CombatInputRedundancyTracker();
+        private readonly VehicleLifecycleStateMachine _lifecycle = new VehicleLifecycleStateMachine();
 
         private TrackedNetworkVehicleAuthority _vehicleAuthority;
         private CombatNetworkSessionController _session;
@@ -58,6 +65,12 @@ namespace IronFrontier.Networking
         // Client display-only synchronized state (never authoritative for damage/firing).
         public uint CombatEntityId => _combatEntityIdNet.Value;
         public byte TeamId => _teamIdNet.Value;
+        public VehicleLifecycleStateMachine Lifecycle => _lifecycle;
+        public VehicleLifecycleState DisplayLifecycleState => IsServer ? _lifecycle.State : (VehicleLifecycleState)_lifecycleStateNet.Value;
+        public uint DisplayLifecycleGeneration => IsServer ? _lifecycle.Generation : _lifecycleGenNet.Value;
+        public float DisplayRespawnRemainingSec => IsServer ? _lifecycle.RespawnRemainingSeconds : _respawnRemNet.Value;
+        public bool IsDisplayDestroyedOrRespawning =>
+            DisplayLifecycleState == VehicleLifecycleState.Destroyed || DisplayLifecycleState == VehicleLifecycleState.Respawning;
         public int DisplayCurrentHp { get; private set; } = DamageProfile.DefaultVehicleMaxHealth;
         public int DisplayMaxHp { get; private set; } = DamageProfile.DefaultVehicleMaxHealth;
         public float DisplayHealth01 => DisplayMaxHp > 0 ? Mathf.Clamp01((float)DisplayCurrentHp / DisplayMaxHp) : 0f;
@@ -98,6 +111,38 @@ namespace IronFrontier.Networking
         public int ClientLastDamageDealt { get; private set; }
         public int ClientConfirmedShots { get; private set; }
         public int ClientConfirmedHits { get; private set; }
+        // Meaningful health consistency tracking (FIX-013-02).
+        private bool _hasExpectedReliableHp;
+        private int _expectedReliableHp;
+        public int HealthSamplesCompared { get; private set; }
+        public int HealthDesyncEvents { get; private set; }
+        public int HealthTransientDelays { get; private set; }
+        public void InjectHealthDesyncForTest(int wrongDisplayHp)
+        {
+            DisplayCurrentHp = wrongDisplayHp;
+            VerifyHealthConsistency(isReliableAnchor: true);
+        }
+        public void VerifyHealthConsistency(bool isReliableAnchor = false)
+        {
+            if (IsServer && _serverHealthSim != null)
+            {
+                HealthSamplesCompared++;
+                if (DisplayCurrentHp != _serverHealthSim.CurrentHp)
+                {
+                    if (isReliableAnchor) HealthDesyncEvents++;
+                    else HealthTransientDelays++;
+                }
+            }
+            else if (_hasExpectedReliableHp)
+            {
+                HealthSamplesCompared++;
+                if (DisplayCurrentHp != _expectedReliableHp)
+                {
+                    if (isReliableAnchor) HealthDesyncEvents++;
+                    else HealthTransientDelays++;
+                }
+            }
+        }
 
         public void ConfigureLossInjection(int dropEveryN, int initialBurstDrop)
         {
@@ -179,6 +224,9 @@ namespace IronFrontier.Networking
                 _session.AssignAndRegisterVehicle(this, out uint entityId, out byte teamId);
                 _combatEntityIdNet.Value = entityId;
                 _teamIdNet.Value = teamId;
+                _lifecycle.SetPolicy(_session.ActiveRespawnPolicy);
+                _lifecycle.ForceResetActive();
+                SyncLifecycleNetworkVars();
                 _serverWeaponSim = new WeaponFiringSimulator(_session.WeaponConfig);
                 _serverHealthSim = new EntityHealthSimulator(entityId, teamId, EntityCombatRole.Vehicle, _session.DamageConfig.vehicleMaxHealth);
                 DisplayMaxHp = _serverHealthSim.MaxHp;
@@ -190,6 +238,13 @@ namespace IronFrontier.Networking
             }
             else if (_session != null)
             {
+                // Late-join / reconnect: adopt exact current lifecycle state without replaying expired destruction VFX.
+                _lifecycle.ApplySynchronizedState(
+                    (VehicleLifecycleState)_lifecycleStateNet.Value,
+                    _lifecycleGenNet.Value,
+                    _respawnRemNet.Value,
+                    markDestructionAlreadyPlayed: true);
+                if (IsDisplayDestroyedOrRespawning) ApplyNeutralizedVisual(true);
                 _session.RegisterClientVehicle(this);
             }
         }
@@ -242,12 +297,19 @@ namespace IronFrontier.Networking
             {
                 _serverHealthSim.Reset();
                 _serverWeaponSim.Reset();
+                _lifecycle.ForceResetActive();
+                SyncLifecycleNetworkVars();
                 if (_vehicleAuthority != null) _vehicleAuthority.SetServerCombatLockout(false);
+            }
+            else
+            {
+                _lifecycle.ForceResetActive();
             }
             DisplayHealthStatus = EntityHealthStatus.Alive;
             DisplayCurrentHp = DisplayMaxHp;
             DisplayReloadState = ReloadState.Ready;
             DisplayReloadRemainingSec = 0f;
+            _hasExpectedReliableHp = false;
             ApplyNeutralizedVisual(false);
         }
 
@@ -294,6 +356,88 @@ namespace IronFrontier.Networking
             if (!IsServer) return;
             if (_serverWeaponSim != null) _serverWeaponSim.SetDisabled(true);
             if (_vehicleAuthority != null) _vehicleAuthority.SetServerCombatLockout(true);
+        }
+
+        public bool ServerOnZeroHealth(out bool enteredDestroyed, out uint destructionEventId)
+        {
+            enteredDestroyed = false;
+            destructionEventId = 0u;
+            if (!IsServer) return false;
+            ApplyServerNeutralizedLockout();
+            bool ok = _lifecycle.OnZeroHealth(out enteredDestroyed, out destructionEventId);
+            SyncLifecycleNetworkVars();
+            return ok;
+        }
+
+        public void ServerTickLifecycle(float fixedDt, out bool enteredDestroyed, out uint destructionEventId, out bool readyToRespawn)
+        {
+            enteredDestroyed = false;
+            destructionEventId = 0u;
+            readyToRespawn = false;
+            if (!IsServer) return;
+            _lifecycle.Step(fixedDt, out enteredDestroyed, out destructionEventId, out readyToRespawn);
+            SyncLifecycleNetworkVars();
+        }
+
+        public void ServerCompleteRespawn(Vector3 groundBasePos, float yawDeg)
+        {
+            if (!IsServer) return;
+            _lifecycle.CompleteRespawn();
+            if (_serverHealthSim != null) _serverHealthSim.Reset();
+            if (_serverWeaponSim != null)
+            {
+                _serverWeaponSim.Reset();
+                _serverWeaponSim.SetDisabled(false);
+            }
+            _pendingFireHeld = false;
+            _pendingFreshPress = false;
+            _hasServerIntent = false;
+            _serverValidator.Reset();
+            _clientRedundancy.Reset();
+            if (_vehicleAuthority != null)
+            {
+                _vehicleAuthority.SetServerCombatLockout(false);
+                _vehicleAuthority.ResetAuthoritativePose(groundBasePos, yawDeg);
+            }
+            DisplayHealthStatus = EntityHealthStatus.Alive;
+            DisplayCurrentHp = DisplayMaxHp;
+            DisplayReloadState = ReloadState.Ready;
+            DisplayReloadRemainingSec = 0f;
+            _hasExpectedReliableHp = true;
+            _expectedReliableHp = DisplayMaxHp;
+            ApplyNeutralizedVisual(false);
+            SyncLifecycleNetworkVars();
+        }
+
+        public bool ApplyClientDestructionPresentation(uint generation, uint eventId)
+        {
+            bool accepted = IsServer ? (generation == _lifecycle.Generation && eventId == _lifecycle.LastDestructionEventId) : _lifecycle.TryAcceptNetworkDestruction(generation, eventId);
+            ApplyNeutralizedVisual(true);
+            return accepted;
+        }
+
+        public void ApplyClientRespawnPresentation(uint newGeneration)
+        {
+            if (!IsServer && newGeneration > _lifecycle.Generation)
+            {
+                _lifecycle.ApplySynchronizedState(VehicleLifecycleState.Active, newGeneration, 0f, markDestructionAlreadyPlayed: false);
+            }
+            DisplayHealthStatus = EntityHealthStatus.Alive;
+            DisplayCurrentHp = DisplayMaxHp;
+            DisplayReloadState = ReloadState.Ready;
+            DisplayReloadRemainingSec = 0f;
+            _clientRedundancy.Reset();
+            ApplyNeutralizedVisual(false);
+        }
+
+        private void SyncLifecycleNetworkVars()
+        {
+            if (!IsServer || !IsSpawned) return;
+            byte st = (byte)_lifecycle.State;
+            if (_lifecycleStateNet.Value != st) _lifecycleStateNet.Value = st;
+            if (_lifecycleGenNet.Value != _lifecycle.Generation) _lifecycleGenNet.Value = _lifecycle.Generation;
+            float rem = _lifecycle.RespawnRemainingSeconds;
+            if (Mathf.Abs(_respawnRemNet.Value - rem) > 0.04f) _respawnRemNet.Value = rem;
         }
 
         public VehicleHealthSnapshotNet CaptureServerHealthSnapshot(uint serverTick, bool isBaseline)
@@ -351,9 +495,24 @@ namespace IronFrontier.Networking
             }
 
             _hasAppliedHealthState = true;
+            if (isReliable)
+            {
+                _hasExpectedReliableHp = true;
+                _expectedReliableHp = snap.CurrentHp;
+            }
+            else if (_hasExpectedReliableHp && snap.CurrentHp != _expectedReliableHp)
+            {
+                // Transient unreliable update lagging behind/ahead of last reliable anchor — count separately.
+                HealthTransientDelays++;
+            }
             DisplayCurrentHp = snap.CurrentHp;
             DisplayMaxHp = Mathf.Max(1, snap.MaxHp);
             DisplayHealthStatus = (EntityHealthStatus)snap.HealthStatus;
+            if (isReliable)
+            {
+                HealthSamplesCompared++;
+                if (DisplayCurrentHp != _expectedReliableHp) HealthDesyncEvents++;
+            }
 
             ReloadState incomingReload = snap.ReloadState;
             float serverRemSec = snap.ReloadRemainingMs * 0.001f;

@@ -37,17 +37,21 @@ namespace IronFrontier.Presentation
         [SerializeField] private AudioClip metalImpactClip;
         [SerializeField] private AudioClip groundImpactClip;
         [SerializeField] private AudioClip envImpactClip;
+        [SerializeField] private AudioClip tankExplosionClip;
 
         private VoiceSlot[] _voices;
         private readonly AudioEventKey[] _fireDedupe = new AudioEventKey[DedupeRingSize];
         private readonly AudioEventKey[] _impactDedupe = new AudioEventKey[DedupeRingSize];
+        private readonly AudioEventKey[] _explosionDedupe = new AudioEventKey[DedupeRingSize];
         private int _fireDedupeCursor;
         private int _impactDedupeCursor;
+        private int _explosionDedupeCursor;
         private bool _initialized;
 
         public bool HasAllApprovedClipsLoaded =>
-            fireClip != null && reloadClip != null && metalImpactClip != null && groundImpactClip != null && envImpactClip != null;
+            fireClip != null && reloadClip != null && metalImpactClip != null && groundImpactClip != null && envImpactClip != null && tankExplosionClip != null;
         public int DuplicateEventsSuppressed { get; private set; }
+        public int PlayedExplosionsCount { get; private set; }
         public long EstimatedLoadedClipPcmBytes
         {
             get
@@ -58,6 +62,7 @@ namespace IronFrontier.Presentation
                 if (metalImpactClip != null) sum += (long)metalImpactClip.samples * metalImpactClip.channels * 2;
                 if (groundImpactClip != null) sum += (long)groundImpactClip.samples * groundImpactClip.channels * 2;
                 if (envImpactClip != null) sum += (long)envImpactClip.samples * envImpactClip.channels * 2;
+                if (tankExplosionClip != null) sum += (long)tankExplosionClip.samples * tankExplosionClip.channels * 2;
                 return sum;
             }
         }
@@ -139,6 +144,7 @@ namespace IronFrontier.Presentation
                     metalImpactClip = bank.impactMetal;
                     groundImpactClip = bank.impactGround;
                     envImpactClip = bank.impactEnvironment;
+                    tankExplosionClip = bank.tankExplosion;
                 }
             }
 
@@ -187,6 +193,21 @@ namespace IronFrontier.Presentation
             if (reloadClip == null) return false;
             float vol = profile.reloadVolume * profile.combatBusGain;
             return PlaySpatial(reloadClip, worldPos, vol, 0.2f, 50, 1.0f);
+        }
+
+        public bool PlayTankExplosion(ulong entityId, uint eventId, Vector3 worldPos, bool isLocal)
+        {
+            if (!_initialized) Initialize();
+            if (eventId != 0 && !TryRecordEvent(_explosionDedupe, ref _explosionDedupeCursor, entityId, eventId))
+            {
+                DuplicateEventsSuppressed++;
+                return false;
+            }
+            if (tankExplosionClip == null) return false;
+            float vol = Mathf.Clamp01(profile.explosionVolume * profile.combatBusGain * (isLocal ? 1.0f : 0.82f));
+            bool ok = PlaySpatial(tankExplosionClip, worldPos, vol, isLocal ? 0.30f : 1f, priority: 115, pitch: isLocal ? 1.0f : Random.Range(0.92f, 1.04f));
+            if (ok) PlayedExplosionsCount++;
+            return ok;
         }
 
         public bool PlayImpact(Vector3 worldPos, CombatHitKind hitKind) => PlayImpact(0UL, 0u, worldPos, hitKind);
@@ -282,8 +303,10 @@ namespace IronFrontier.Presentation
             }
             System.Array.Clear(_fireDedupe, 0, _fireDedupe.Length);
             System.Array.Clear(_impactDedupe, 0, _impactDedupe.Length);
+            System.Array.Clear(_explosionDedupe, 0, _explosionDedupe.Length);
             _fireDedupeCursor = 0;
             _impactDedupeCursor = 0;
+            _explosionDedupeCursor = 0;
         }
 
         private static bool TryRecordEvent(AudioEventKey[] ring, ref int cursor, ulong entityId, uint eventId)

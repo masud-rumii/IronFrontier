@@ -26,6 +26,12 @@ namespace IronFrontier.Editor
         private const string MacV024OutputRelativePath = "Builds/macOS/v0.24/IronFrontier.app";
         private const string MacV024Rc1OutputRelativePath = "Builds/macOS/v0.24-rc1/IronFrontier.app";
         private const string MacV024Rc2OutputRelativePath = "Builds/macOS/v0.24-rc2/IronFrontier.app";
+        private const string MacV026DevOutputRelativePath = "Builds/macOS/v0.26-dev/IronFrontier.app";
+        private const string MacV026Cp2OutputRelativePath = "Builds/macOS/v0.26-cp2/IronFrontier.app";
+        private const string MacV026Cp3OutputRelativePath = "Builds/macOS/v0.26-cp3/IronFrontier.app";
+        private const string MacV026Cp3rOutputRelativePath = "Builds/macOS/v0.26-cp3r/IronFrontier.app";
+        private const string MacV026Cp4OutputRelativePath = "Builds/macOS/v0.26-cp4/IronFrontier.app";
+        private const string MacV026Cp5OutputRelativePath = "Builds/macOS/v0.26-cp5/IronFrontier.app";
         public const string ReleaseStartupConfigAssetPath = "Assets/IronFrontier/Resources/ReleaseStartupConfig.asset";
         public const string DefaultGameplayScene = "CombatTest";
         public const string AppVersion = "0.24-rc2";
@@ -478,6 +484,252 @@ namespace IronFrontier.Editor
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
             LogBuildResult("macOS v0.24-rc2 ARM64 Mono Metal (IF-013 Final Native Verification Dev)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build macOS v0.26-dev (IF-014 Checkpoint 1 ARM64 Dev)")]
+        public static void BuildMacOSV026Dev()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
+            string outputPath = GetProjectRelativeFullPath(MacV026DevOutputRelativePath);
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.bundleVersion = "0.26-dev";
+            PlayerSettings.macOS.buildNumber = "31";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.26-dev ARM64 Mono Metal (IF-014 Checkpoint 1 Dev)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build macOS v0.26-cp2 (IF-014 Checkpoint 2 ARM64 Dev)")]
+        public static void BuildMacOSV026Cp2()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
+            string outputPath = GetProjectRelativeFullPath(MacV026Cp2OutputRelativePath);
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.bundleVersion = "0.26-cp2";
+            PlayerSettings.macOS.buildNumber = "32";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.26-cp2 ARM64 Mono Metal (IF-014 Checkpoint 2 Dev)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build macOS v0.26-cp3 (IF-014 Checkpoint 3 Realistic Ref ARM64 Dev)")]
+        public static void BuildMacOSV026Cp3()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
+            string outputPath = GetProjectRelativeFullPath(MacV026Cp3OutputRelativePath);
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.bundleVersion = "0.26-cp3";
+            PlayerSettings.macOS.buildNumber = "33";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.26-cp3 ARM64 Mono Metal (IF-014 Checkpoint 3 Realistic Ref)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build macOS v0.26-cp3r (IF-014 CP3R Refined Composition ARM64 Dev)")]
+        public static void BuildMacOSV026Cp3r()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
+            string outputPath = GetProjectRelativeFullPath(MacV026Cp3rOutputRelativePath);
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.bundleVersion = "0.26-cp3r";
+            PlayerSettings.macOS.buildNumber = "34";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.26-cp3r ARM64 Mono Metal (IF-014 CP3R Refined Composition)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build macOS v0.26-cp4 (IF-014 CP4 Integrated Realism ARM64 Dev)")]
+        public static void BuildMacOSV026Cp4()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
+            string outputPath = GetProjectRelativeFullPath(MacV026Cp4OutputRelativePath);
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.bundleVersion = "0.26-cp4";
+            PlayerSettings.macOS.buildNumber = "35";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.26-cp4 ARM64 Mono Metal (IF-014 CP4 Integrated Realism)", outputPath, report);
+        }
+
+        [MenuItem("IronFrontier/Build/Build macOS v0.26-cp5 (IF-014 CP5 Operation Monsoon & Crew Voices)")]
+        public static void BuildMacOSV026Cp5()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
+            {
+                throw new InvalidOperationException(
+                    "BLOCKED: Mac Standalone Build Support module is not installed for this Unity Editor.");
+            }
+
+            string[] scenes = GetEnabledBuildScenes();
+            EnsureAndValidateReleaseStartupConfig(scenes);
+            string outputPath = GetProjectRelativeFullPath(MacV026Cp5OutputRelativePath);
+            if (Directory.Exists(outputPath)) Directory.Delete(outputPath, true);
+            EnsureParentDirectory(outputPath);
+
+            ConfigureCommonDesktopPlayerSettings();
+            PlayerSettings.bundleVersion = "0.26-cp5";
+            PlayerSettings.macOS.buildNumber = "36";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new[] { GraphicsDeviceType.Metal });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
+
+#if UNITY_EDITOR_OSX
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
+#else
+            EditorUserBuildSettings.SetPlatformSettings("OSXUniversal", "Architecture", "ARM64");
+#endif
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outputPath,
+                target = BuildTarget.StandaloneOSX,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.Development
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            LogBuildResult("macOS v0.26-cp5 ARM64 Mono Metal (IF-014 CP5 Operation Monsoon & Crew Voices)", outputPath, report);
         }
 
         public static void EnsureAndValidateReleaseStartupConfig(string[] enabledScenes = null)

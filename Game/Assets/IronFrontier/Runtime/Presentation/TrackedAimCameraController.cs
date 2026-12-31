@@ -263,16 +263,33 @@ namespace IronFrontier.Presentation
         private float _kickBackM;
         private float _kickRecoverSec = 0.28f;
         private float _kickElapsed = -1f;
+        private CameraShakeMode _shakeMode = CameraShakeMode.Full;
+        public CameraShakeMode ShakeMode => _shakeMode;
         public float CurrentCameraKickPitchDeg { get; private set; }
         public float CurrentCameraKickBackM { get; private set; }
+
+        public void SetShakeMode(CameraShakeMode mode)
+        {
+            _shakeMode = mode;
+            if (mode == CameraShakeMode.Off)
+            {
+                ClearFiringCameraKick();
+            }
+        }
 
         /// <summary>
         /// Strictly presentation-only firing camera kick. Never modifies desired aim angles or world convergence.
         /// </summary>
         public void AddFiringCameraKick(float pitchDeg = 0.65f, float kickBackM = 0.14f, float recoverSec = 0.28f)
         {
-            _kickPitchDeg = Mathf.Clamp(pitchDeg, 0f, 3.0f);
-            _kickBackM = Mathf.Clamp(kickBackM, 0f, 0.5f);
+            float scale = _shakeMode == CameraShakeMode.Off ? 0f : (_shakeMode == CameraShakeMode.Reduced ? 0.40f : 1.0f);
+            if (scale <= 0f)
+            {
+                ClearFiringCameraKick();
+                return;
+            }
+            _kickPitchDeg = Mathf.Clamp(pitchDeg * scale, 0f, 1.5f);
+            _kickBackM = Mathf.Clamp(kickBackM * scale, 0f, 0.30f);
             _kickRecoverSec = Mathf.Max(0.05f, recoverSec);
             _kickElapsed = 0f;
         }
@@ -360,6 +377,18 @@ namespace IronFrontier.Presentation
         public void ApplyZoomDelta(float zoomDelta)
         {
             _distance = Mathf.Clamp(_distance - zoomDelta * zoomSensitivity, minDistance, maxDistance);
+        }
+
+        public void SetDistanceDirect(float dist)
+        {
+            _distance = Mathf.Clamp(dist, minDistance, maxDistance);
+            _effectiveDistance = _distance;
+        }
+
+        /// <summary>Sets desired camera zoom distance without snapping _effectiveDistance (smooth zoom).</summary>
+        public void SetTargetDistance(float dist)
+        {
+            _distance = Mathf.Clamp(dist, minDistance, maxDistance);
         }
 
         private void Awake()
@@ -479,7 +508,17 @@ namespace IronFrontier.Presentation
             Vector3 tpPivot = _smoothedPivot + Vector3.up * (thirdPersonPivotHeight - 1.15f);
             Vector3 backDir = camRot * Vector3.back;
             float allowedDist = ComputeCollisionAllowedDistance(tpPivot, backDir, _distance + CurrentCameraKickBackM);
-            _effectiveDistance = immediate ? allowedDist : Mathf.Min(allowedDist, Mathf.Lerp(_effectiveDistance, allowedDist, 1f - Mathf.Exp(-14f * dt)));
+            if (immediate)
+            {
+                _effectiveDistance = allowedDist;
+            }
+            else
+            {
+                // Fast pull-in prevents clipping behind walls/poles; smoother ease-out gives stable cinematic recovery.
+                float rate = allowedDist < _effectiveDistance ? 22f : 8f;
+                _effectiveDistance = Mathf.Lerp(_effectiveDistance, allowedDist, 1f - Mathf.Exp(-rate * dt));
+                if (allowedDist < _effectiveDistance - 0.8f) _effectiveDistance = allowedDist;
+            }
             Vector3 tpPos = tpPivot + backDir * _effectiveDistance;
 
             Vector3 gunnerPos = turretPivot != null
@@ -549,7 +588,8 @@ namespace IronFrontier.Presentation
         private float ComputeCollisionAllowedDistance(Vector3 pivot, Vector3 dir, float desiredDist)
         {
             float closest = desiredDist;
-            int sHits = Physics.SphereCastNonAlloc(pivot, collisionRadius, dir, _hitBuffer, closest, collisionMask, QueryTriggerInteraction.Ignore);
+            float castRadius = Mathf.Max(0.48f, collisionRadius);
+            int sHits = Physics.SphereCastNonAlloc(pivot, castRadius, dir, _hitBuffer, closest, collisionMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < sHits; i++)
             {
                 RaycastHit h = _hitBuffer[i];

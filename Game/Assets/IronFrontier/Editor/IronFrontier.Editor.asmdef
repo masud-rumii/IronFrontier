@@ -12,6 +12,7 @@
         "Unity.Netcode.Runtime",
         "Unity.Networking.Transport",
         "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
         "UnityEngine.UI"
     ],
     "includePlatforms": [

@@ -55,6 +55,8 @@ sysinfo.txt
 [Bb]uilds/
 [Ll]ogs/
 Tools/QA/Reports/
+Tools/QA/sck_recorder
+Tools/QA/analyze_av_sync_multi
 __pycache__/
 *.pyc
 *.apk

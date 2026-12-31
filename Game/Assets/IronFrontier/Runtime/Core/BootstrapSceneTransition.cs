@@ -75,7 +75,15 @@ namespace IronFrontier.Core
                              arg == "-ironfrontier-tracked-shots" || arg == "-ironfrontier-tracked-aim-capture" ||
                              arg == "-ironfrontier-tracked-aim-quit-after" ||
                              arg == "-ironfrontier-combat-capture" || arg == "-ironfrontier-combat-quit-after" ||
-                             arg == "-ironfrontier-combat-autofire" || arg == "-ironfrontier-combat-gunner")
+                             arg == "-ironfrontier-combat-autofire" || arg == "-ironfrontier-combat-gunner" ||
+                             arg == "-ironfrontier-pg-route" ||
+                             arg == "-ironfrontier-pg-perf" ||
+                             arg == "-ironfrontier-pg-showcase" ||
+                             arg == "-ironfrontier-pg-bench10" ||
+                             arg == "-ironfrontier-om-route" ||
+                             arg == "-ironfrontier-om-showcase" ||
+                             arg == "-ironfrontier-om-bench10" ||
+                             arg == "-ironfrontier-om-audition")
                     {
                         shouldRunInBackground = true;
                     }

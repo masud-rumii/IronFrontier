@@ -1,0 +1,19 @@
+IronFrontier — English Crew Voice Provenance & Attribution Notice (IF-ASSET-011)
+=================================================================================
+
+Included runtime files:
+  Assets/IronFrontier/Audio/CrewVoice/en/crew_en_*.wav (16 English mono clips)
+
+Source:
+  Generated using Speechma (https://speechma.com/terms, https://speechma.com/voice-design)
+  Terms of Service (Last updated: December 29, 2026) grant a worldwide, non-exclusive,
+  perpetual, royalty-free license to use, copy, edit, publish, distribute, and monetize
+  Outputs for lawful personal or commercial purposes, provided no unauthorized voice
+  cloning or third-party rights infringement occurs.
+
+Processing:
+  Subtle Hybrid Intercom EQ, gentle silence trimming, moderate soft-knee compression,
+  and -3.0 dBFS peak ceiling via scripts/audio_prep/prepare_if014_cp5_crew_voices.py.
+  Zero runtime TTS or cloud API dependency.
+  Bangla crew localization remains deferred pending fluent licensed recordings.
+

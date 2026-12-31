@@ -37,6 +37,7 @@ namespace IronFrontier.Presentation
         private CombatVfxPool _combatVfxPool;
         private DestructionVfxPool _destructionVfxPool;
         private CombatAudioCoordinator _combatAudioCoordinator;
+        private CrewVoiceCoordinator _crewVoiceCoordinator;
 
         public void RegisterCombatVfxPool(CombatVfxPool pool) => _combatVfxPool = pool;
         public void UnregisterCombatVfxPool(CombatVfxPool pool) { if (_combatVfxPool == pool) _combatVfxPool = null; }
@@ -44,6 +45,8 @@ namespace IronFrontier.Presentation
         public void UnregisterDestructionVfxPool(DestructionVfxPool pool) { if (_destructionVfxPool == pool) _destructionVfxPool = null; }
         public void RegisterCombatAudioCoordinator(CombatAudioCoordinator coord) => _combatAudioCoordinator = coord;
         public void UnregisterCombatAudioCoordinator(CombatAudioCoordinator coord) { if (_combatAudioCoordinator == coord) _combatAudioCoordinator = null; }
+        public void RegisterCrewVoiceCoordinator(CrewVoiceCoordinator coord) => _crewVoiceCoordinator = coord;
+        public void UnregisterCrewVoiceCoordinator(CrewVoiceCoordinator coord) { if (_crewVoiceCoordinator == coord) _crewVoiceCoordinator = null; }
         private float _priorityTimer;
         private bool _hasFocus = true;
         private bool _isUserPaused;
@@ -380,9 +383,10 @@ namespace IronFrontier.Presentation
                 shots += rig.PlayingOneShotCount;
             }
             int combatShots = _combatAudioCoordinator != null ? _combatAudioCoordinator.ActiveVoiceCount : 0;
+            int crewShots = _crewVoiceCoordinator != null ? _crewVoiceCoordinator.ActiveVoiceCount : 0;
             ActiveLoopVoiceCount = loops;
-            ActiveOneShotVoiceCount = shots + combatShots;
-            ActiveRealVoiceCount = loops + shots + combatShots;
+            ActiveOneShotVoiceCount = shots + combatShots + crewShots;
+            ActiveRealVoiceCount = loops + shots + combatShots + crewShots;
         }
 
         private bool TryStealLowestPriorityRemoteVoice(TrackedVehicleAudioRig requester)

@@ -4,41 +4,47 @@ using UnityEngine;
 namespace IronFrontier.Presentation
 {
     /// <summary>
-    /// Configurable fictional combat VFX, barrel recoil, subtle camera feedback, and combat audio
-    /// presentation settings shared across offline CombatTest and multiplayer CombatNetworkTest (IF-012 / v0.22).
-    /// Presentation-only: zero impact on aiming, physics, collision, or network state.
+    /// Configurable fictional combat VFX, barrel recoil, camera feedback, and combat audio
+    /// presentation settings shared across offline CombatTest, Purbachal, OperationMonsoon,
+    /// and multiplayer CombatNetworkTest (IF-012 / upgraded IF-014 CP5).
+    /// Presentation-only: zero impact on aiming, physics, collision, damage, or network state.
     /// </summary>
     [Serializable]
     public sealed class CombatPresentationProfile
     {
-        [Header("Muzzle Flash & Brief Illumination")]
+        [Header("Muzzle Flash & Brief Illumination (CP5 Redesign)")]
         public bool enableMuzzleFlash = true;
-        public float muzzleFlashDurationSec = 0.085f;
-        public float muzzleFlashScale = 1.65f;
-        public float muzzleLightIntensity = 4.2f;
-        public float muzzleLightRangeM = 16.0f;
-        public Color muzzleFlashColor = new Color(1.0f, 0.78f, 0.34f, 0.96f);
-        public Color muzzleLightColor = new Color(1.0f, 0.74f, 0.32f, 1.0f);
+        public float muzzleFlashDurationSec = 0.145f;
+        public float muzzleFlashScale = 3.10f;
+        public float muzzleLightIntensity = 15.5f;
+        public float muzzleLightRangeM = 28.0f;
+        public Color muzzleFlashColor = new Color(1.0f, 0.80f, 0.34f, 0.98f);
+        public Color muzzleLightColor = new Color(1.0f, 0.72f, 0.28f, 1.0f);
+        public float muzzleAxialPlumeLengthM = 3.60f;
+        public float muzzleSideJetWidthM = 2.05f;
+        public bool enableGroundShockwaveDust = true;
 
         [Header("Barrel Recoil (Presentation-Only)")]
         public bool enableBarrelRecoil = true;
-        public float barrelRecoilDistanceM = 0.34f;
-        public float recoilKickInSec = 0.055f;
-        public float recoilRecoverSec = 0.42f;
+        public float barrelRecoilDistanceM = 0.42f;
+        public float recoilKickInSec = 0.042f;
+        public float recoilRecoverSec = 0.48f;
 
-        [Header("Subtle Camera Feedback (Local Vehicle Only, Presentation-Only)")]
+        [Header("Camera Feedback (Local Vehicle Only, Presentation-Only)")]
         public bool enableCameraFeedback = true;
-        public float cameraKickPitchDeg = 0.65f;
-        public float cameraKickBackM = 0.14f;
-        public float cameraKickRecoverSec = 0.28f;
+        public float cameraKickPitchDeg = 0.95f;
+        public float cameraKickBackM = 0.22f;
+        public float cameraKickRecoverSec = 0.34f;
 
-        [Header("Particle Burst Budgets (Bounded Inside Global 500 Cap)")]
-        public int firingSmokeBurst = 14;
-        public int groundDustBurst = 18;
-        public int metalSparkBurst = 16;
-        public int envImpactBurst = 12;
-        public float farLodDistanceM = 85f;
-        public float cullDistanceM = 175f;
+        [Header("Particle Burst Budgets (Strictly Bounded Inside Global 500 Cap)")]
+        public int firingSmokeBurst = 16;
+        public int muzzleShockDustBurst = 18;
+        public int muzzleEmberBurst = 10;
+        public int groundDustBurst = 22;
+        public int metalSparkBurst = 22;
+        public int envImpactBurst = 16;
+        public float farLodDistanceM = 95f;
+        public float cullDistanceM = 195f;
 
         [Header("Bounded Object Pool Sizes")]
         [Range(2, 16)] public int muzzleSlotPoolSize = 8;

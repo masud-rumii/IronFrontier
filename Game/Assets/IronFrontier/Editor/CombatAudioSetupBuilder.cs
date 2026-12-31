@@ -21,6 +21,10 @@ namespace IronFrontier.Editor
         public static void BuildAndValidate()
         {
             ConfigureImporter(CombatAudioDir + "/combat_fire_main.wav", AudioCompressionFormat.Vorbis, 0.72f, 32000);
+            if (File.Exists(CombatAudioDir + "/combat_fire_design_c.wav"))
+            {
+                ConfigureImporter(CombatAudioDir + "/combat_fire_design_c.wav", AudioCompressionFormat.Vorbis, 0.72f, 32000);
+            }
             ConfigureImporter(CombatAudioDir + "/combat_reload_latch.wav", AudioCompressionFormat.PCM, 1.0f, 24000);
             ConfigureImporter(CombatAudioDir + "/combat_impact_metal_01.wav", AudioCompressionFormat.PCM, 1.0f, 24000);
             ConfigureImporter(CombatAudioDir + "/combat_impact_ground_dirt.wav", AudioCompressionFormat.PCM, 1.0f, 24000);
@@ -41,7 +45,10 @@ namespace IronFrontier.Editor
                 AssetDatabase.CreateAsset(bank, BankAssetPath);
             }
 
-            bank.fireMain = LoadClip(CombatAudioDir + "/combat_fire_main.wav");
+            // IF-014 Checkpoint 2 owner-approved Design C (Hybrid Realism); original v0.24 combat_fire_main.wav preserved on disk.
+            bank.fireMain = File.Exists(CombatAudioDir + "/combat_fire_design_c.wav")
+                ? LoadClip(CombatAudioDir + "/combat_fire_design_c.wav")
+                : LoadClip(CombatAudioDir + "/combat_fire_main.wav");
             bank.reloadLatch = LoadClip(CombatAudioDir + "/combat_reload_latch.wav");
             bank.impactMetal = LoadClip(CombatAudioDir + "/combat_impact_metal_01.wav");
             bank.impactGround = LoadClip(CombatAudioDir + "/combat_impact_ground_dirt.wav");

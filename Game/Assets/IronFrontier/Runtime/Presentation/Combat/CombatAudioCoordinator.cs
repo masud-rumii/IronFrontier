@@ -46,7 +46,11 @@ namespace IronFrontier.Presentation
         private int _fireDedupeCursor;
         private int _impactDedupeCursor;
         private int _explosionDedupeCursor;
+        private float _externalCombatGain = 1.0f;
         private bool _initialized;
+
+        public float ExternalCombatGain => _externalCombatGain;
+        public void SetExternalCombatGain(float gain) => _externalCombatGain = Mathf.Clamp01(gain);
 
         public bool HasAllApprovedClipsLoaded =>
             fireClip != null && reloadClip != null && metalImpactClip != null && groundImpactClip != null && envImpactClip != null && tankExplosionClip != null;
@@ -181,7 +185,7 @@ namespace IronFrontier.Presentation
                 return false;
             }
             if (fireClip == null) return false;
-            float vol = profile.fireVolume * profile.combatBusGain * (isLocal ? 1.0f : 0.78f);
+            float vol = profile.fireVolume * profile.combatBusGain * _externalCombatGain * (isLocal ? 1.0f : 0.78f);
             bool ok = PlaySpatial(fireClip, worldPos, vol, isLocal ? 0.35f : 1f, isLocal ? 100 : 75, isLocal ? 1.0f : Random.Range(0.95f, 1.05f));
             if (ok) PlayedShotsCount++;
             return ok;
@@ -191,7 +195,7 @@ namespace IronFrontier.Presentation
         {
             if (!_initialized) Initialize();
             if (reloadClip == null) return false;
-            float vol = profile.reloadVolume * profile.combatBusGain;
+            float vol = profile.reloadVolume * profile.combatBusGain * _externalCombatGain;
             return PlaySpatial(reloadClip, worldPos, vol, 0.2f, 50, 1.0f);
         }
 
@@ -204,7 +208,7 @@ namespace IronFrontier.Presentation
                 return false;
             }
             if (tankExplosionClip == null) return false;
-            float vol = Mathf.Clamp01(profile.explosionVolume * profile.combatBusGain * (isLocal ? 1.0f : 0.82f));
+            float vol = Mathf.Clamp01(profile.explosionVolume * profile.combatBusGain * _externalCombatGain * (isLocal ? 1.0f : 0.82f));
             bool ok = PlaySpatial(tankExplosionClip, worldPos, vol, isLocal ? 0.30f : 1f, priority: 115, pitch: isLocal ? 1.0f : Random.Range(0.92f, 1.04f));
             if (ok) PlayedExplosionsCount++;
             return ok;
@@ -224,7 +228,7 @@ namespace IronFrontier.Presentation
             AudioClip clip = k == CombatImpactVisualKind.Metal ? metalImpactClip : (k == CombatImpactVisualKind.Ground ? groundImpactClip : envImpactClip);
             if (clip == null) return false;
             float baseVol = k == CombatImpactVisualKind.Metal ? profile.metalImpactVolume : (k == CombatImpactVisualKind.Ground ? profile.groundImpactVolume : profile.envImpactVolume);
-            bool ok = PlaySpatial(clip, worldPos, baseVol * profile.combatBusGain, 1f, k == CombatImpactVisualKind.Metal ? 85 : 65, Random.Range(0.94f, 1.06f));
+            bool ok = PlaySpatial(clip, worldPos, baseVol * profile.combatBusGain * _externalCombatGain, 1f, k == CombatImpactVisualKind.Metal ? 85 : 65, Random.Range(0.94f, 1.06f));
             if (ok) PlayedImpactsCount++;
             return ok;
         }

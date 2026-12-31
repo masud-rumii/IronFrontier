@@ -188,6 +188,13 @@ namespace IronFrontier.Presentation
             SyncPresentation(0f, immediate: true, alpha: 1f);
         }
 
+        public void SetSpawnAndReset(Vector3 groundPos, float yawDeg)
+        {
+            spawnGroundPosition = groundPos;
+            spawnYawDegrees = yawDeg;
+            ResetToSpawn();
+        }
+
         public void InitializeSimulation()
         {
             if (vehicleProfile == null) vehicleProfile = new TrackedVehicleProfile();

@@ -203,6 +203,8 @@ namespace IronFrontier.Presentation
             {
                 visualPool.Initialize(weaponProfile.poolCapacity);
             }
+            _crewVoice = CrewVoiceCoordinator.FindOrCreateInScene();
+            _crewVoice.Initialize();
             if (_combatVfxPool == null) _combatVfxPool = CombatVfxPool.FindOrCreateInScene();
             _combatVfxPool.Initialize();
             if (_destructionVfxPool == null) _destructionVfxPool = DestructionVfxPool.FindOrCreateInScene();
@@ -348,8 +350,11 @@ namespace IronFrontier.Presentation
         private CombatVfxPool _combatVfxPool;
         private DestructionVfxPool _destructionVfxPool;
         private CombatAudioCoordinator _combatAudio;
+        private CrewVoiceCoordinator _crewVoice;
         private TrackedAimCameraController _aimCam;
         private bool _reloadCuePlayedForCycle;
+        private bool _wasReloadingLastTick;
+        private uint _crewEventSeq;
         private readonly VehicleLifecycleStateMachine _playerLifecycle = new VehicleLifecycleStateMachine();
         private readonly List<SpectatorCandidate> _spectatorCandidates = new List<SpectatorCandidate>(8);
         private MeshRenderer[] _hullTintRenderers;
@@ -412,6 +417,7 @@ namespace IronFrontier.Presentation
             LastHitBannerRemaining = 0f;
             LastDamagePopupRemaining = 0f;
             LastDamageReceivedRemaining = 0f;
+            if (_crewVoice != null) _crewVoice.ClearAndReset();
             LastRejectFeedbackRemaining = 0f;
             LastDamageDealtAmount = 0;
             LastDamageReceivedAmount = 0;
@@ -434,6 +440,7 @@ namespace IronFrontier.Presentation
             ApplyOfflineNeutralizedVisual(false);
             if (vehicleAdapter != null) vehicleAdapter.SetCombatLockout(false);
             _reloadCuePlayedForCycle = false;
+            _wasReloadingLastTick = false;
             if (targets != null)
             {
                 for (int i = 0; i < targets.Length; i++)
@@ -568,6 +575,7 @@ namespace IronFrontier.Presentation
             _destructionVfxPool?.ClearForEntity(PlayerEntityId);
             _combatAudio?.StopAll();
             _reloadCuePlayedForCycle = false;
+            _wasReloadingLastTick = false;
             _latchedFirePressed = false;
             ExitOfflineSpectatorMode();
             ApplyOfflineNeutralizedVisual(false);
@@ -590,6 +598,12 @@ namespace IronFrontier.Presentation
                 }
             }
             _offlineRespawnCount++;
+            // Clear stale cues from destroyed state, then announce confirmed respawn on new generation.
+            if (_crewVoice != null)
+            {
+                _crewVoice.ClearAndReset();
+                _crewVoice.NotifyOutcome(CrewVoiceOutcome.Respawned, PlayerEntityId, _playerLifecycle.Generation, ++_crewEventSeq, confirmedAuthoritative: true);
+            }
         }
 
         private void ApplyOfflineNeutralizedVisual(bool neutralized)
@@ -859,7 +873,8 @@ namespace IronFrontier.Presentation
             }
 
             _weaponSim.StepCooldown(dt);
-            if (_weaponSim.CurrentReloadState == ReloadState.Reloading)
+            bool isReloadingNow = _weaponSim.CurrentReloadState == ReloadState.Reloading;
+            if (isReloadingNow)
             {
                 if (!_reloadCuePlayedForCycle && _weaponSim.ReloadRemainingSeconds <= 1.05f && _combatAudio != null)
                 {
@@ -869,8 +884,13 @@ namespace IronFrontier.Presentation
             }
             else
             {
+                if (_wasReloadingLastTick && !_playerLifecycle.IsControlDisabled && _crewVoice != null)
+                {
+                    _crewVoice.NotifyOutcome(CrewVoiceOutcome.ReloadReady, PlayerEntityId, _playerLifecycle.Generation, ++_crewEventSeq, confirmedAuthoritative: true);
+                }
                 _reloadCuePlayedForCycle = false;
             }
+            _wasReloadingLastTick = isReloadingNow;
             if (LastRejectFeedbackRemaining > 0f)
             {
                 LastRejectFeedbackRemaining = Mathf.Max(0f, LastRejectFeedbackRemaining - dt);
@@ -886,6 +906,7 @@ namespace IronFrontier.Presentation
                 var cmd = new CombatCommand(++_commandSeq, firePressed, fireHeld, gameplayValid, moving);
                 if (_weaponSim.TryFire(in cmd, PlayerEntityId, _simTick, trunnion, muzzle, dir, _worldProbe, _projectileSim, out uint projId, out FireRejectReason rejectReason, out _))
                 {
+                    // Do NOT clear crew voice on firing — only on reset/respawn/disable/disconnect!
                     LastRejectFeedbackRemaining = 0f;
                     // Shared IF-012 presentation-only firing effects (zero gameplay/aiming mutation).
                     if (_combatVfxPool != null)
@@ -894,6 +915,13 @@ namespace IronFrontier.Presentation
                     }
                     if (_combatAudio != null)
                     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        var devCap = FindAnyObjectByType<DevAudioMixCapture>();
+                        if (devCap != null && devCap.IsCapturing)
+                        {
+                            devCap.RecordEvent("audio_scheduled_fire", PlayerEntityId, projId, "PlayFire dispatch");
+                        }
+#endif
                         _combatAudio.PlayFire(PlayerEntityId, projId, muzzle, isLocal: true);
                     }
                     if (vehicleAdapter != null && vehicleAdapter.VisualRig != null)
@@ -942,6 +970,10 @@ namespace IronFrontier.Presentation
                 {
                     TriggerOfflinePlayerDestructionPresentation(destEventId);
                 }
+                else if (result.AppliedDamage > 0 && !_playerHealth.IsNeutralized && _crewVoice != null)
+                {
+                    _crewVoice.NotifyOutcome(CrewVoiceOutcome.PlayerDamaged, PlayerEntityId, _playerLifecycle.Generation, request.EventId != 0 ? request.EventId : ++_crewEventSeq, confirmedAuthoritative: true);
+                }
             }
             return ok;
         }
@@ -956,6 +988,10 @@ namespace IronFrontier.Presentation
             RespawnPolicy rp = ActiveRespawnPolicy;
             _destructionVfxPool?.PlayDestruction(PlayerEntityId, eventId, pos, follow, rp.burningWreckDurationSeconds, rp.extinguishedSmokeTailSeconds);
             _combatAudio?.PlayTankExplosion(PlayerEntityId, eventId, pos, isLocal: true);
+            if (_crewVoice != null)
+            {
+                _crewVoice.NotifyOutcome(CrewVoiceOutcome.PlayerDestroyed, PlayerEntityId, _playerLifecycle.Generation, eventId, confirmedAuthoritative: true);
+            }
             _aimCam?.AddFiringCameraKick(1.6f, 0.32f, 0.45f);
             EnterOfflineSpectatorMode();
         }
@@ -1021,18 +1057,35 @@ namespace IronFrontier.Presentation
                         if (dmgRes.BecameNeutralized)
                         {
                             TargetsNeutralizedCount++;
+                            if (_crewVoice != null)
+                                _crewVoice.NotifyOutcome(CrewVoiceOutcome.TargetDestroyed, evt.TargetId, 0u, evt.EventId != 0 ? evt.EventId : ++_crewEventSeq, confirmedAuthoritative: true);
+                        }
+                        else if (dmgRes.AppliedDamage > 0 && _crewVoice != null)
+                        {
+                            _crewVoice.NotifyOutcome(CrewVoiceOutcome.HitDamage, evt.TargetId, 0u, evt.EventId != 0 ? evt.EventId : ++_crewEventSeq, confirmedAuthoritative: true);
+                        }
+                        else if (_crewVoice != null)
+                        {
+                            _crewVoice.NotifyOutcome(CrewVoiceOutcome.NoDamage, evt.TargetId, 0u, evt.EventId != 0 ? evt.EventId : ++_crewEventSeq, confirmedAuthoritative: true);
                         }
                     }
                     else
                     {
                         LastDamageDealtAmount = 0;
                         LastHitBannerRemaining = 0.35f;
+                        if (_crewVoice != null)
+                            _crewVoice.NotifyOutcome(CrewVoiceOutcome.NoDamage, evt.TargetId, 0u, evt.EventId != 0 ? evt.EventId : ++_crewEventSeq, confirmedAuthoritative: true);
                     }
                 }
             }
             else
             {
                 LastHitBannerRemaining = 0.45f;
+                // Explicit authoritative terrain/environment resolution (NOT network silence).
+                if (_crewVoice != null && (evt.HitKind == CombatHitKind.Terrain || evt.HitKind == CombatHitKind.Environment))
+                {
+                    _crewVoice.NotifyOutcome(CrewVoiceOutcome.Miss, evt.OwnerId != 0 ? evt.OwnerId : PlayerEntityId, 0u, evt.EventId != 0 ? evt.EventId : ++_crewEventSeq, confirmedAuthoritative: true);
+                }
             }
         }
 

@@ -13,31 +13,37 @@ namespace IronFrontier.Presentation
     }
 
     /// <summary>
-    /// Shared, bounded-pool procedural combat VFX system for offline CombatTest and multiplayer
-    /// CombatNetworkTest (IF-012 / v0.22).
-    /// Zero external assets, zero runtime Instantiate/Destroy, zero steady-state heap allocations:
-    ///   - 8 pooled muzzle flash billboards + brief point-light illumination + firing smoke bursts.
-    ///   - 12 pooled impact particle bursts + metallic flash quads (ground dust, metal sparks, concrete chips).
-    ///   - Bounded 64-entry event deduplication ring keyed by (entityId, eventId).
-    ///   - Distance-based LOD (full &lt; 85 m, reduced &lt; 175 m, culled &gt;= 175 m).
-    ///   - Hard global particle cap cooperation with VehicleAudioBudgetCoordinator (&lt;= 500 total).
+    /// Shared, bounded-pool cinematic combat VFX system (IF-012 / substantially redesigned IF-014 CP5).
+    /// Zero runtime Instantiate/Destroy, zero steady-state allocations:
+    ///   - 8 pooled 3D multi-lobe muzzle blasts (incandescent core billboard + axial flame jet planes +
+    ///     bilateral muzzle-brake side jets + warm PointLight illumination).
+    ///   - Flipbook-textured muzzle fireball burst + curling gunsmoke plume (Mirza Beig IF-ASSET-005).
+    ///   - Ground overpressure shockwave dust kick beneath the barrel (raycast-gated to terrain/road).
+    ///   - Hot stretched ember streaks kicked from muzzle and metal hits.
+    ///   - Distinct multi-layered Metal / Dirt-Laterite / Concrete-Masonry impacts with debris &amp; sparks.
+    ///   - 64-entry event dedupe ring, distance LOD, hard cooperation with global 500-particle cap.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CombatVfxPool : MonoBehaviour
     {
         private const int DedupeRingSize = 64;
-        private const int MaxSharedPoolParticles = 240; // leaves >= 260 inside the 500 global budget for vehicle dust/exhaust
+        private const int MaxSharedPoolParticles = 240; // leaves >= 260 inside global 500 budget
 
         private struct MuzzleSlot
         {
             public GameObject Root;
             public Transform Transform;
-            public MeshRenderer QuadRenderer;
+            public Transform CoreBillboard;
+            public Transform AxialJetRoot;
+            public Transform SideJetRoot;
             public Light FlashLight;
+            public Vector3 Forward;
             public float RemainingSec;
             public float DurationSec;
             public float PeakIntensity;
             public float BaseScale;
+            public float AxialLen;
+            public float SideWidth;
         }
 
         private struct ImpactFlashSlot
@@ -60,25 +66,41 @@ namespace IronFrontier.Presentation
         [SerializeField] private VehicleAudioBudgetCoordinator budgetCoordinator;
         [SerializeField] private Transform listenerOverride;
 
+        private DestructionVfxAssets _flipbooks;
         private MuzzleSlot[] _muzzleSlots;
         private ImpactFlashSlot[] _impactFlashes;
+        private ParticleSystem _muzzleBlastFlipPs;
         private ParticleSystem _firingSmokePs;
+        private ParticleSystem _muzzleShockDustPs;
+        private ParticleSystem _muzzleEmberPs;
         private ParticleSystem _groundDustPs;
+        private ParticleSystem _groundClodPs;
         private ParticleSystem _metalSparkPs;
+        private ParticleSystem _metalSmokePs;
         private ParticleSystem _envImpactPs;
+        private ParticleSystem _envChipPs;
 
-        private Texture2D _flashTex;
+        private Texture2D _coreFlashTex;
+        private Texture2D _plumeJetTex;
         private Texture2D _softDustTex;
-        private Material _muzzleFlashMat;
+        private Texture2D _sparkStreakTex;
+        private Material _muzzleCoreMat;
+        private Material _muzzleJetMat;
         private Material _impactFlashMat;
-        private Material _smokeMat;
-        private Material _dustMat;
+        private Material _blastFlipMat;
+        private Material _smokeFlipMat;
+        private Material _shockDustMat;
+        private Material _dirtPlumeMat;
+        private Material _dirtClodMat;
         private Material _sparkMat;
-        private Material _envMat;
+        private Material _metalSmokeMat;
+        private Material _envDustMat;
+        private Material _envChipMat;
         private Mesh _quadMesh;
+        private Mesh _axialCrossMesh;
 
-        private EventKey[] _muzzleDedupe = new EventKey[DedupeRingSize];
-        private EventKey[] _impactDedupe = new EventKey[DedupeRingSize];
+        private readonly EventKey[] _muzzleDedupe = new EventKey[DedupeRingSize];
+        private readonly EventKey[] _impactDedupe = new EventKey[DedupeRingSize];
         private int _muzzleDedupeCursor;
         private int _impactDedupeCursor;
         private int _muzzleCursor;
@@ -96,6 +118,7 @@ namespace IronFrontier.Presentation
         public int PoolExhaustedCount { get; private set; }
         public int MuzzlePoolCapacity => _muzzleSlots != null ? _muzzleSlots.Length : 0;
         public int ImpactPoolCapacity => _impactFlashes != null ? _impactFlashes.Length : 0;
+        public bool HasFlipbookEnhancements => _flipbooks != null && _flipbooks.explosionFlipbook01 != null && _flipbooks.smokeFlipbook8x16 != null;
 
         public void Configure(CombatPresentationProfile newProfile, VehicleAudioBudgetCoordinator coordinator = null)
         {
@@ -126,47 +149,103 @@ namespace IronFrontier.Presentation
             if (_initialized) return;
             if (profile == null) profile = CombatPresentationProfile.CreateDefault();
             if (budgetCoordinator == null) budgetCoordinator = FindAnyObjectByType<VehicleAudioBudgetCoordinator>();
+            _flipbooks = Resources.Load<DestructionVfxAssets>("DestructionVfxAssets");
 
             Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
-            _flashTex = BuildStarGlowTexture(64);
-            _softDustTex = BuildSoftCircleTexture(64);
+            _coreFlashTex = BuildMultiLobeFlashTexture(256);
+            _plumeJetTex = BuildFlameJetTexture(256, 128);
+            _softDustTex = BuildSoftSmokePuffTexture(128);
+            _sparkStreakTex = BuildSparkStreakTexture(64, 16);
             _quadMesh = BuildQuadMesh();
+            _axialCrossMesh = BuildAxialCrossedPlumeMesh();
 
-            _muzzleFlashMat = CreateUnlitMat(particleShader, _flashTex, profile.muzzleFlashColor, additive: true);
-            _impactFlashMat = CreateUnlitMat(particleShader, _flashTex, new Color(1f, 0.84f, 0.42f, 0.92f), additive: true);
-            _smokeMat = CreateUnlitMat(particleShader, _softDustTex, new Color(0.76f, 0.75f, 0.72f, 0.46f), additive: false);
-            _dustMat = CreateUnlitMat(particleShader, _softDustTex, new Color(0.68f, 0.54f, 0.36f, 0.56f), additive: false);
-            _sparkMat = CreateUnlitMat(particleShader, _flashTex, new Color(1.0f, 0.78f, 0.28f, 0.95f), additive: true);
-            _envMat = CreateUnlitMat(particleShader, _softDustTex, new Color(0.78f, 0.79f, 0.80f, 0.52f), additive: false);
+            Texture2D expTex = _flipbooks != null && _flipbooks.explosionFlipbook01 != null ? _flipbooks.explosionFlipbook01 : _coreFlashTex;
+            Texture2D smkTex = _flipbooks != null && _flipbooks.smokeFlipbook8x16 != null ? _flipbooks.smokeFlipbook8x16 : _softDustTex;
+            int expTilesX = _flipbooks != null && _flipbooks.explosionFlipbook01 != null ? 16 : 1;
+            int expTilesY = _flipbooks != null && _flipbooks.explosionFlipbook01 != null ? 8 : 1;
+            int smkTilesX = _flipbooks != null && _flipbooks.smokeFlipbook8x16 != null ? 8 : 1;
+            int smkTilesY = _flipbooks != null && _flipbooks.smokeFlipbook8x16 != null ? 16 : 1;
+
+            _muzzleCoreMat = CreateUnlitMat(particleShader, _coreFlashTex, new Color(1.0f, 0.88f, 0.52f, 0.96f), additive: true, doubleSided: true);
+            _muzzleJetMat = CreateUnlitMat(particleShader, _plumeJetTex, new Color(1.0f, 0.66f, 0.20f, 0.72f), additive: true, doubleSided: true);
+            _impactFlashMat = CreateUnlitMat(particleShader, _coreFlashTex, new Color(1.0f, 0.86f, 0.44f, 0.98f), additive: true, doubleSided: true);
+            _blastFlipMat = CreateUnlitMat(particleShader, expTex, new Color(1.0f, 0.92f, 0.78f, 0.96f), additive: false, doubleSided: false);
+            _smokeFlipMat = CreateUnlitMat(particleShader, smkTex, new Color(0.56f, 0.53f, 0.49f, 0.68f), additive: false, doubleSided: false);
+            _shockDustMat = CreateUnlitMat(particleShader, smkTex, new Color(0.62f, 0.51f, 0.39f, 0.56f), additive: false, doubleSided: false);
+            _dirtPlumeMat = CreateUnlitMat(particleShader, smkTex, new Color(0.46f, 0.34f, 0.23f, 0.82f), additive: false, doubleSided: false);
+            _dirtClodMat = CreateUnlitMat(particleShader, _softDustTex, new Color(0.24f, 0.16f, 0.10f, 0.95f), additive: false, doubleSided: false);
+            _sparkMat = CreateUnlitMat(particleShader, _sparkStreakTex, new Color(1.0f, 0.84f, 0.34f, 1.0f), additive: true, doubleSided: false);
+            _metalSmokeMat = CreateUnlitMat(particleShader, smkTex, new Color(0.28f, 0.27f, 0.26f, 0.62f), additive: false, doubleSided: false);
+            _envDustMat = CreateUnlitMat(particleShader, smkTex, new Color(0.70f, 0.68f, 0.63f, 0.72f), additive: false, doubleSided: false);
+            _envChipMat = CreateUnlitMat(particleShader, _softDustTex, new Color(0.36f, 0.33f, 0.29f, 0.95f), additive: false, doubleSided: false);
 
             int mCount = Mathf.Clamp(profile.muzzleSlotPoolSize, 2, 16);
             _muzzleSlots = new MuzzleSlot[mCount];
             for (int i = 0; i < mCount; i++)
             {
-                var go = new GameObject($"MuzzleFlash_{i}");
-                go.transform.SetParent(transform, false);
-                var mf = go.AddComponent<MeshFilter>();
-                mf.sharedMesh = _quadMesh;
-                var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = _muzzleFlashMat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-                var lt = go.AddComponent<Light>();
+                var root = new GameObject($"MuzzleBlast_{i}");
+                root.transform.SetParent(transform, false);
+
+                // 1) Camera-facing incandescent core billboard
+                var coreGo = new GameObject("CoreBillboard");
+                coreGo.transform.SetParent(root.transform, false);
+                coreGo.AddComponent<MeshFilter>().sharedMesh = _quadMesh;
+                var coreMr = coreGo.AddComponent<MeshRenderer>();
+                coreMr.sharedMaterial = _muzzleCoreMat;
+                coreMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                coreMr.receiveShadows = false;
+
+                // 2) Axial forward flame cone (crossed X/Y planes along barrel +Z!)
+                var axialGo = new GameObject("AxialFlameJet");
+                axialGo.transform.SetParent(root.transform, false);
+                axialGo.AddComponent<MeshFilter>().sharedMesh = _axialCrossMesh;
+                var axialMr = axialGo.AddComponent<MeshRenderer>();
+                axialMr.sharedMaterial = _muzzleJetMat;
+                axialMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                axialMr.receiveShadows = false;
+
+                // 3) Bilateral muzzle-brake pressure flare jets (visible dramatically from rear TP & gunner!)
+                var sideGo = new GameObject("SideBlastJets");
+                sideGo.transform.SetParent(root.transform, false);
+                var leftJet = new GameObject("LeftJet");
+                leftJet.transform.SetParent(sideGo.transform, false);
+                leftJet.transform.localRotation = Quaternion.Euler(-12f, -72f, 14f);
+                leftJet.AddComponent<MeshFilter>().sharedMesh = _axialCrossMesh;
+                var ljMr = leftJet.AddComponent<MeshRenderer>();
+                ljMr.sharedMaterial = _muzzleJetMat;
+                ljMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                ljMr.receiveShadows = false;
+
+                var rightJet = new GameObject("RightJet");
+                rightJet.transform.SetParent(sideGo.transform, false);
+                rightJet.transform.localRotation = Quaternion.Euler(-12f, 72f, -14f);
+                rightJet.AddComponent<MeshFilter>().sharedMesh = _axialCrossMesh;
+                var rjMr = rightJet.AddComponent<MeshRenderer>();
+                rjMr.sharedMaterial = _muzzleJetMat;
+                rjMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rjMr.receiveShadows = false;
+
+                // 4) Dynamic warm PointLight illuminating turret, hull, road & nearby ruins
+                var lt = root.AddComponent<Light>();
                 lt.type = LightType.Point;
                 lt.color = profile.muzzleLightColor;
-                lt.range = Mathf.Max(2f, profile.muzzleLightRangeM);
+                lt.range = Mathf.Max(4f, profile.muzzleLightRangeM);
                 lt.intensity = 0f;
                 lt.shadows = LightShadows.None;
                 lt.enabled = false;
-                go.SetActive(false);
+                root.SetActive(false);
 
                 _muzzleSlots[i] = new MuzzleSlot
                 {
-                    Root = go,
-                    Transform = go.transform,
-                    QuadRenderer = mr,
+                    Root = root,
+                    Transform = root.transform,
+                    CoreBillboard = coreGo.transform,
+                    AxialJetRoot = axialGo.transform,
+                    SideJetRoot = sideGo.transform,
                     FlashLight = lt,
-                    BaseScale = profile.muzzleFlashScale
+                    BaseScale = profile.muzzleFlashScale,
+                    AxialLen = profile.muzzleAxialPlumeLengthM,
+                    SideWidth = profile.muzzleSideJetWidthM
                 };
             }
 
@@ -176,8 +255,7 @@ namespace IronFrontier.Presentation
             {
                 var go = new GameObject($"ImpactFlash_{i}");
                 go.transform.SetParent(transform, false);
-                var mf = go.AddComponent<MeshFilter>();
-                mf.sharedMesh = _quadMesh;
+                go.AddComponent<MeshFilter>().sharedMesh = _quadMesh;
                 var mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = _impactFlashMat;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -187,14 +265,24 @@ namespace IronFrontier.Presentation
                 {
                     Root = go,
                     Transform = go.transform,
-                    BaseScale = 1.15f
+                    BaseScale = 2.0f
                 };
             }
 
-            _firingSmokePs = CreateSharedEmitter("PS_FiringSmoke", _smokeMat, maxParticles: 64, startSize: 0.72f, startSpeed: 7.5f, life: 0.85f, gravity: -0.05f, coneAngle: 22f);
-            _groundDustPs = CreateSharedEmitter("PS_GroundDust", _dustMat, maxParticles: 80, startSize: 0.85f, startSpeed: 5.5f, life: 1.05f, gravity: 0.18f, coneAngle: 42f);
-            _metalSparkPs = CreateSharedEmitter("PS_MetalSparks", _sparkMat, maxParticles: 60, startSize: 0.24f, startSpeed: 10.5f, life: 0.36f, gravity: 0.95f, coneAngle: 52f);
-            _envImpactPs = CreateSharedEmitter("PS_EnvImpact", _envMat, maxParticles: 56, startSize: 0.62f, startSpeed: 4.8f, life: 0.75f, gravity: 0.25f, coneAngle: 38f);
+            // Flipbook-driven cinematic emitters (all strictly bounded inside MaxSharedPoolParticles = 240)
+            _muzzleBlastFlipPs = CreateFlipbookEmitter("PS_MuzzleBlastFlip", _blastFlipMat, expTilesX, expTilesY, maxParticles: 16, startSize: 3.1f, startSpeed: 3.4f, life: 0.28f, gravity: -0.02f, coneAngle: 14f, sizeGrowEnd: 1.45f, stretch: false);
+            _firingSmokePs = CreateFlipbookEmitter("PS_FiringSmoke", _smokeFlipMat, smkTilesX, smkTilesY, maxParticles: 40, startSize: 1.45f, startSpeed: 8.8f, life: 1.65f, gravity: -0.09f, coneAngle: 26f, sizeGrowEnd: 2.95f, stretch: false);
+            _muzzleShockDustPs = CreateFlipbookEmitter("PS_MuzzleShockDust", _shockDustMat, smkTilesX, smkTilesY, maxParticles: 36, startSize: 1.85f, startSpeed: 7.2f, life: 1.45f, gravity: 0.04f, coneAngle: 82f, sizeGrowEnd: 2.40f, stretch: false);
+            _muzzleEmberPs = CreateFlipbookEmitter("PS_MuzzleEmbers", _sparkMat, 1, 1, maxParticles: 24, startSize: 0.16f, startSpeed: 22.0f, life: 0.34f, gravity: 0.85f, coneAngle: 24f, sizeGrowEnd: 0.3f, stretch: true);
+
+            _groundDustPs = CreateFlipbookEmitter("PS_GroundDust", _dirtPlumeMat, smkTilesX, smkTilesY, maxParticles: 42, startSize: 2.2f, startSpeed: 7.5f, life: 1.85f, gravity: 0.12f, coneAngle: 32f, sizeGrowEnd: 2.55f, stretch: false);
+            _groundClodPs = CreateFlipbookEmitter("PS_GroundClods", _dirtClodMat, 1, 1, maxParticles: 24, startSize: 0.24f, startSpeed: 11.5f, life: 0.95f, gravity: 1.45f, coneAngle: 40f, sizeGrowEnd: 0.8f, stretch: false);
+
+            _metalSparkPs = CreateFlipbookEmitter("PS_MetalSparks", _sparkMat, 1, 1, maxParticles: 36, startSize: 0.20f, startSpeed: 18.0f, life: 0.42f, gravity: 1.05f, coneAngle: 56f, sizeGrowEnd: 0.25f, stretch: true);
+            _metalSmokePs = CreateFlipbookEmitter("PS_MetalSmoke", _metalSmokeMat, smkTilesX, smkTilesY, maxParticles: 16, startSize: 1.6f, startSpeed: 3.4f, life: 1.35f, gravity: -0.07f, coneAngle: 35f, sizeGrowEnd: 2.15f, stretch: false);
+
+            _envImpactPs = CreateFlipbookEmitter("PS_EnvImpact", _envDustMat, smkTilesX, smkTilesY, maxParticles: 28, startSize: 1.75f, startSpeed: 6.2f, life: 1.35f, gravity: 0.14f, coneAngle: 44f, sizeGrowEnd: 2.3f, stretch: false);
+            _envChipPs = CreateFlipbookEmitter("PS_EnvChips", _envChipMat, 1, 1, maxParticles: 18, startSize: 0.20f, startSpeed: 10.0f, life: 0.85f, gravity: 1.55f, coneAngle: 48f, sizeGrowEnd: 0.7f, stretch: false);
 
             _initialized = true;
             if (budgetCoordinator != null) budgetCoordinator.RegisterCombatVfxPool(this);
@@ -224,24 +312,52 @@ namespace IronFrontier.Presentation
             if (slot.RemainingSec > 0f) PoolExhaustedCount++;
 
             Vector3 fwd = worldForward.sqrMagnitude > 0.0001f ? worldForward.normalized : Vector3.forward;
-            slot.Transform.position = worldPos;
-            Camera cam = Camera.main;
-            if (cam != null) slot.Transform.rotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
-            else slot.Transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+            slot.Forward = fwd;
+            slot.Transform.SetPositionAndRotation(worldPos, Quaternion.LookRotation(fwd, Vector3.up));
             slot.BaseScale = profile.muzzleFlashScale;
-            slot.Transform.localScale = Vector3.one * slot.BaseScale;
-            slot.DurationSec = Mathf.Max(0.03f, profile.muzzleFlashDurationSec);
+            slot.AxialLen = profile.muzzleAxialPlumeLengthM;
+            slot.SideWidth = profile.muzzleSideJetWidthM;
+            slot.DurationSec = Mathf.Max(0.05f, profile.muzzleFlashDurationSec);
             slot.RemainingSec = slot.DurationSec;
-            slot.PeakIntensity = fullLod ? profile.muzzleLightIntensity : 0f;
+            slot.PeakIntensity = fullLod ? profile.muzzleLightIntensity : profile.muzzleLightIntensity * 0.45f;
+
+            Camera cam = Camera.main;
+            if (slot.CoreBillboard != null)
+            {
+                slot.CoreBillboard.rotation = cam != null ? Quaternion.LookRotation(cam.transform.forward, cam.transform.up) : Quaternion.LookRotation(fwd, Vector3.up);
+                slot.CoreBillboard.localScale = Vector3.one * slot.BaseScale;
+            }
+            if (slot.AxialJetRoot != null)
+            {
+                slot.AxialJetRoot.localScale = new Vector3(1.55f, 1.55f, slot.AxialLen);
+            }
+            if (slot.SideJetRoot != null)
+            {
+                slot.SideJetRoot.localScale = new Vector3(slot.SideWidth * 0.55f, 1.15f, 1.15f);
+            }
+
             slot.Root.SetActive(true);
             if (slot.FlashLight != null)
             {
-                slot.FlashLight.enabled = fullLod && slot.PeakIntensity > 0.01f;
+                slot.FlashLight.range = Mathf.Max(4f, profile.muzzleLightRangeM);
+                slot.FlashLight.enabled = slot.PeakIntensity > 0.05f;
                 slot.FlashLight.intensity = slot.PeakIntensity;
             }
 
-            int smokeReq = fullLod ? profile.firingSmokeBurst : Mathf.Max(2, profile.firingSmokeBurst / 2);
-            EmitBurstBounded(_firingSmokePs, worldPos + fwd * 0.25f, fwd, smokeReq);
+            // 1) Turbulent animated orange fireball burst right at muzzle exit
+            EmitBurstBounded(_muzzleBlastFlipPs, worldPos + fwd * 0.70f, fwd, fullLod ? 2 : 1, sizeOverride: 3.1f);
+            // 2) Billowing warm-grey propellant smoke drifting upward & slightly away
+            EmitBurstBounded(_firingSmokePs, worldPos + fwd * 0.55f, (fwd + Vector3.up * 0.22f).normalized, fullLod ? profile.firingSmokeBurst : Mathf.Max(3, profile.firingSmokeBurst / 2));
+            // 3) High-velocity glowing ember streaks
+            if (fullLod) EmitBurstBounded(_muzzleEmberPs, worldPos + fwd * 0.4f, fwd, profile.muzzleEmberBurst);
+            // 4) Ground overpressure shockwave dust ring right below barrel mouth!
+            if (profile.enableGroundShockwaveDust && fullLod)
+            {
+                if (Physics.Raycast(worldPos + Vector3.up * 0.4f, Vector3.down, out RaycastHit gHit, 6.5f, (1 << 8) | (1 << 9), QueryTriggerInteraction.Ignore))
+                {
+                    EmitShockwaveRing(_muzzleShockDustPs, gHit.point + Vector3.up * 0.22f, fwd, profile.muzzleShockDustBurst);
+                }
+            }
 
             PlayedMuzzleCount++;
             RecountParticles();
@@ -270,34 +386,39 @@ namespace IronFrontier.Presentation
             bool fullLod = dist < profile.farLodDistanceM;
             Vector3 nrm = surfaceNormal.sqrMagnitude > 0.0001f ? surfaceNormal.normalized : Vector3.up;
 
-            // Brief flash billboard on metal / target / close impacts.
+            // Flash billboard
             if (visualKind == CombatImpactVisualKind.Metal || fullLod)
             {
                 int idx = _impactFlashCursor;
                 _impactFlashCursor = (_impactFlashCursor + 1) % _impactFlashes.Length;
                 ref ImpactFlashSlot slot = ref _impactFlashes[idx];
                 if (slot.RemainingSec > 0f) PoolExhaustedCount++;
-                slot.Transform.position = worldPos + nrm * 0.08f;
+                slot.Transform.position = worldPos + nrm * 0.12f;
                 Camera cam = Camera.main;
                 if (cam != null) slot.Transform.rotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
-                slot.BaseScale = visualKind == CombatImpactVisualKind.Metal ? 1.25f : 0.85f;
+                slot.BaseScale = visualKind == CombatImpactVisualKind.Metal ? 2.45f : 1.55f;
                 slot.Transform.localScale = Vector3.one * slot.BaseScale;
-                slot.DurationSec = 0.09f;
-                slot.RemainingSec = 0.09f;
+                slot.DurationSec = visualKind == CombatImpactVisualKind.Metal ? 0.13f : 0.10f;
+                slot.RemainingSec = slot.DurationSec;
                 slot.Root.SetActive(true);
             }
 
             switch (visualKind)
             {
                 case CombatImpactVisualKind.Ground:
-                    EmitBurstBounded(_groundDustPs, worldPos + nrm * 0.08f, nrm, fullLod ? profile.groundDustBurst : Mathf.Max(3, profile.groundDustBurst / 2));
+                    EmitBurstBounded(_groundDustPs, worldPos + Vector3.up * 0.25f, Vector3.up, fullLod ? profile.groundDustBurst : Mathf.Max(4, profile.groundDustBurst / 2));
+                    if (fullLod) EmitBurstBounded(_groundClodPs, worldPos + Vector3.up * 0.18f, Vector3.up, 10);
+                    EmitBurstBounded(_muzzleBlastFlipPs, worldPos + Vector3.up * 0.35f, Vector3.up, 1, sizeOverride: 2.2f);
                     break;
                 case CombatImpactVisualKind.Metal:
-                    EmitBurstBounded(_metalSparkPs, worldPos + nrm * 0.06f, nrm, fullLod ? profile.metalSparkBurst : Mathf.Max(3, profile.metalSparkBurst / 2));
-                    EmitBurstBounded(_envImpactPs, worldPos + nrm * 0.10f, nrm, fullLod ? 5 : 2);
+                    EmitBurstBounded(_metalSparkPs, worldPos + nrm * 0.10f, nrm, fullLod ? profile.metalSparkBurst : Mathf.Max(6, profile.metalSparkBurst / 2));
+                    EmitBurstBounded(_muzzleBlastFlipPs, worldPos + nrm * 0.20f, nrm, fullLod ? 2 : 1, sizeOverride: 2.65f);
+                    EmitBurstBounded(_metalSmokePs, worldPos + nrm * 0.25f, (nrm + Vector3.up * 0.45f).normalized, fullLod ? 6 : 3);
                     break;
                 case CombatImpactVisualKind.Environment:
-                    EmitBurstBounded(_envImpactPs, worldPos + nrm * 0.08f, nrm, fullLod ? profile.envImpactBurst : Mathf.Max(3, profile.envImpactBurst / 2));
+                    EmitBurstBounded(_envImpactPs, worldPos + nrm * 0.18f, nrm, fullLod ? profile.envImpactBurst : Mathf.Max(4, profile.envImpactBurst / 2));
+                    if (fullLod) EmitBurstBounded(_envChipPs, worldPos + nrm * 0.12f, nrm, 9);
+                    EmitBurstBounded(_muzzleBlastFlipPs, worldPos + nrm * 0.18f, nrm, 1, sizeOverride: 1.9f);
                     break;
             }
 
@@ -322,23 +443,60 @@ namespace IronFrontier.Presentation
             }
         }
 
-        private void EmitBurstBounded(ParticleSystem ps, Vector3 pos, Vector3 dir, int requestedCount)
+        private void EmitBurstBounded(ParticleSystem ps, Vector3 pos, Vector3 dir, int requestedCount, float sizeOverride = 0f)
         {
             if (ps == null || requestedCount <= 0) return;
+            int emitCount = ComputeAllowedEmitCount(requestedCount);
+            if (emitCount <= 0) return;
+
+            ps.transform.position = pos;
+            ps.transform.rotation = Quaternion.LookRotation(dir.sqrMagnitude > 0.0001f ? dir : Vector3.up);
+            if (sizeOverride > 0.01f)
+            {
+                var ep = new ParticleSystem.EmitParams { position = pos, startSize = sizeOverride, applyShapeToPosition = true };
+                ps.Emit(ep, emitCount);
+            }
+            else
+            {
+                ps.Emit(emitCount);
+            }
+        }
+
+        private void EmitShockwaveRing(ParticleSystem ps, Vector3 groundPos, Vector3 barrelFwd, int requestedCount)
+        {
+            if (ps == null || requestedCount <= 0) return;
+            int allow = ComputeAllowedEmitCount(requestedCount);
+            if (allow <= 0) return;
+            Vector3 flatFwd = new Vector3(barrelFwd.x, 0f, barrelFwd.z);
+            if (flatFwd.sqrMagnitude < 0.001f) flatFwd = Vector3.forward;
+            flatFwd.Normalize();
+
+            for (int i = 0; i < allow; i++)
+            {
+                float frac = (float)i / allow;
+                float angle = (frac - 0.5f) * Mathf.PI * 1.45f; // fan out forward & both flanks around muzzle blast
+                Vector3 dir = Quaternion.AngleAxis(angle * Mathf.Rad2Deg, Vector3.up) * flatFwd;
+                float speed = UnityEngine.Random.Range(4.8f, 9.2f);
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = groundPos + dir * UnityEngine.Random.Range(0.4f, 1.4f),
+                    velocity = dir * speed + Vector3.up * UnityEngine.Random.Range(0.4f, 1.6f),
+                    startSize = UnityEngine.Random.Range(1.5f, 2.5f),
+                    startLifetime = UnityEngine.Random.Range(0.85f, 1.45f),
+                };
+                ps.Emit(ep, 1);
+            }
+        }
+
+        private int ComputeAllowedEmitCount(int requestedCount)
+        {
             int globalCap = budgetCoordinator != null ? budgetCoordinator.MaxActiveParticles : VehicleAudioBudgetCoordinator.DefaultMaxActiveParticles;
             int currentGlobal = budgetCoordinator != null ? budgetCoordinator.ActiveParticleCount : ActiveParticleCount;
             int poolRoom = Mathf.Max(0, MaxSharedPoolParticles - ActiveParticleCount);
             int globalRoom = Mathf.Max(0, globalCap - currentGlobal);
             int emitCount = Mathf.Min(requestedCount, Mathf.Min(poolRoom, globalRoom));
-            if (emitCount <= 0)
-            {
-                PoolExhaustedCount++;
-                return;
-            }
-
-            ps.transform.position = pos;
-            ps.transform.rotation = Quaternion.LookRotation(dir.sqrMagnitude > 0.0001f ? dir : Vector3.up);
-            ps.Emit(emitCount);
+            if (emitCount <= 0) PoolExhaustedCount++;
+            return emitCount;
         }
 
         private void LateUpdate()
@@ -363,11 +521,26 @@ namespace IronFrontier.Presentation
                     continue;
                 }
                 activeM++;
-                float t = Mathf.Clamp01(s.RemainingSec / s.DurationSec);
-                float eased = t * t;
-                s.Transform.rotation = billRot;
-                s.Transform.localScale = Vector3.one * (s.BaseScale * Mathf.Lerp(0.45f, 1.15f, t));
-                if (s.FlashLight != null && s.FlashLight.enabled) s.FlashLight.intensity = s.PeakIntensity * eased;
+                float t = Mathf.Clamp01(s.RemainingSec / s.DurationSec); // 1 -> 0
+                float flashCurve = Mathf.Pow(t, 0.72f);
+                float lightCurve = t * t * t;
+                if (s.CoreBillboard != null)
+                {
+                    s.CoreBillboard.rotation = billRot;
+                    s.CoreBillboard.localScale = Vector3.one * (s.BaseScale * Mathf.Lerp(0.35f, 1.18f, flashCurve));
+                }
+                if (s.AxialJetRoot != null)
+                {
+                    float w = Mathf.Lerp(0.35f, 1.65f, flashCurve);
+                    s.AxialJetRoot.localScale = new Vector3(w, w, s.AxialLen * Mathf.Lerp(0.28f, 1.15f, t));
+                }
+                if (s.SideJetRoot != null)
+                {
+                    float sw = s.SideWidth * 0.55f * Mathf.Lerp(0.25f, 1.18f, flashCurve);
+                    float sy = Mathf.Lerp(0.25f, 1.25f, t);
+                    s.SideJetRoot.localScale = new Vector3(sw, sy, sy);
+                }
+                if (s.FlashLight != null && s.FlashLight.enabled) s.FlashLight.intensity = s.PeakIntensity * lightCurve;
             }
 
             for (int i = 0; i < _impactFlashes.Length; i++)
@@ -384,7 +557,7 @@ namespace IronFrontier.Presentation
                 activeI++;
                 float t = Mathf.Clamp01(s.RemainingSec / s.DurationSec);
                 s.Transform.rotation = billRot;
-                s.Transform.localScale = Vector3.one * (s.BaseScale * Mathf.Lerp(0.3f, 1.1f, t));
+                s.Transform.localScale = Vector3.one * (s.BaseScale * Mathf.Lerp(0.28f, 1.15f, t));
             }
 
             ActiveMuzzleFlashes = activeM;
@@ -406,10 +579,16 @@ namespace IronFrontier.Presentation
                 _impactFlashes[i].RemainingSec = 0f;
                 if (_impactFlashes[i].Root != null) _impactFlashes[i].Root.SetActive(false);
             }
+            StopClearPs(_muzzleBlastFlipPs);
             StopClearPs(_firingSmokePs);
+            StopClearPs(_muzzleShockDustPs);
+            StopClearPs(_muzzleEmberPs);
             StopClearPs(_groundDustPs);
+            StopClearPs(_groundClodPs);
             StopClearPs(_metalSparkPs);
+            StopClearPs(_metalSmokePs);
             StopClearPs(_envImpactPs);
+            StopClearPs(_envChipPs);
             Array.Clear(_muzzleDedupe, 0, _muzzleDedupe.Length);
             Array.Clear(_impactDedupe, 0, _impactDedupe.Length);
             _muzzleDedupeCursor = 0;
@@ -422,10 +601,16 @@ namespace IronFrontier.Presentation
         private void RecountParticles()
         {
             int c = 0;
+            if (_muzzleBlastFlipPs != null) c += _muzzleBlastFlipPs.particleCount;
             if (_firingSmokePs != null) c += _firingSmokePs.particleCount;
+            if (_muzzleShockDustPs != null) c += _muzzleShockDustPs.particleCount;
+            if (_muzzleEmberPs != null) c += _muzzleEmberPs.particleCount;
             if (_groundDustPs != null) c += _groundDustPs.particleCount;
+            if (_groundClodPs != null) c += _groundClodPs.particleCount;
             if (_metalSparkPs != null) c += _metalSparkPs.particleCount;
+            if (_metalSmokePs != null) c += _metalSmokePs.particleCount;
             if (_envImpactPs != null) c += _envImpactPs.particleCount;
+            if (_envChipPs != null) c += _envChipPs.particleCount;
             ActiveParticleCount = c;
         }
 
@@ -454,7 +639,19 @@ namespace IronFrontier.Presentation
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
-        private ParticleSystem CreateSharedEmitter(string name, Material mat, int maxParticles, float startSize, float startSpeed, float life, float gravity, float coneAngle)
+        private ParticleSystem CreateFlipbookEmitter(
+            string name,
+            Material mat,
+            int tilesX,
+            int tilesY,
+            int maxParticles,
+            float startSize,
+            float startSpeed,
+            float life,
+            float gravity,
+            float coneAngle,
+            float sizeGrowEnd,
+            bool stretch)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -464,9 +661,10 @@ namespace IronFrontier.Presentation
             main.loop = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = maxParticles;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.65f, life);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(startSpeed * 0.45f, startSpeed);
-            main.startSize = new ParticleSystem.MinMaxCurve(startSize * 0.6f, startSize);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.72f, life);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(startSpeed * 0.50f, startSpeed);
+            main.startSize = new ParticleSystem.MinMaxCurve(startSize * 0.70f, startSize);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, stretch ? 0f : Mathf.PI * 2f);
             main.gravityModifier = gravity;
             var em = ps.emission;
             em.enabled = false;
@@ -474,25 +672,41 @@ namespace IronFrontier.Presentation
             sh.enabled = true;
             sh.shapeType = ParticleSystemShapeType.Cone;
             sh.angle = coneAngle;
-            sh.radius = 0.12f;
+            sh.radius = 0.16f;
             var sz = ps.sizeOverLifetime;
             sz.enabled = true;
-            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.7f, 1f, 1.8f));
+            sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.75f, 1f, sizeGrowEnd));
             var col = ps.colorOverLifetime;
             col.enabled = true;
             var grad = new Gradient();
             grad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.88f, 0.86f, 0.84f), 1f) },
+                new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.80f, 0.35f), new GradientAlphaKey(0f, 1f) });
             col.color = grad;
+            if (tilesX > 1 || tilesY > 1)
+            {
+                var tex = ps.textureSheetAnimation;
+                tex.enabled = true;
+                tex.numTilesX = tilesX;
+                tex.numTilesY = tilesY;
+                tex.animation = ParticleSystemAnimationType.WholeSheet;
+                tex.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, 0.99f));
+                tex.cycleCount = 1;
+            }
             var rend = go.GetComponent<ParticleSystemRenderer>();
             rend.sharedMaterial = mat;
+            rend.renderMode = stretch ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
+            if (stretch)
+            {
+                rend.velocityScale = 0.065f;
+                rend.lengthScale = 2.4f;
+            }
             rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             rend.receiveShadows = false;
             return ps;
         }
 
-        private static Material CreateUnlitMat(Shader shader, Texture2D tex, Color tint, bool additive)
+        private static Material CreateUnlitMat(Shader shader, Texture2D tex, Color tint, bool additive, bool doubleSided)
         {
             var mat = new Material(shader);
             if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
@@ -503,6 +717,7 @@ namespace IronFrontier.Presentation
             if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", additive ? 2f : 0f);
             if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
             if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", doubleSided ? 0f : 2f);
             if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
             if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)(additive ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
             if (mat.HasProperty("_SrcBlendAlpha")) mat.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
@@ -521,7 +736,7 @@ namespace IronFrontier.Presentation
 
         private static Mesh BuildQuadMesh()
         {
-            var mesh = new Mesh { name = "IF012_ProceduralQuad" };
+            var mesh = new Mesh { name = "IF014_Quad" };
             mesh.vertices = new[]
             {
                 new Vector3(-0.5f, -0.5f, 0f),
@@ -535,20 +750,63 @@ namespace IronFrontier.Presentation
             return mesh;
         }
 
-        private static Texture2D BuildSoftCircleTexture(int size)
+        /// <summary>Crossed longitudinal flame plume along +Z (0..1) so muzzle blast reads volumetrically from every camera angle.</summary>
+        private static Mesh BuildAxialCrossedPlumeMesh()
+        {
+            var mesh = new Mesh { name = "IF014_AxialPlume" };
+            mesh.vertices = new[]
+            {
+                // Horizontal plane
+                new Vector3(-0.5f, 0f, 0f), new Vector3(0.5f, 0f, 0f), new Vector3(0.5f, 0f, 1f), new Vector3(-0.5f, 0f, 1f),
+                // Vertical plane
+                new Vector3(0f, -0.5f, 0f), new Vector3(0f, 0.5f, 0f), new Vector3(0f, 0.5f, 1f), new Vector3(0f, -0.5f, 1f),
+                // Diagonal 45 plane
+                new Vector3(-0.35f, -0.35f, 0f), new Vector3(0.35f, 0.35f, 0f), new Vector3(0.35f, 0.35f, 1f), new Vector3(-0.35f, -0.35f, 1f),
+            };
+            mesh.uv = new[]
+            {
+                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f),
+                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f),
+                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f),
+            };
+            mesh.triangles = new[]
+            {
+                0, 2, 1, 0, 3, 2,
+                4, 6, 5, 4, 7, 6,
+                8, 10, 9, 8, 11, 10,
+            };
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
+        private static Texture2D BuildMultiLobeFlashTexture(int size)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             float inv = 1f / (size - 1);
             var cols = new Color32[size * size];
             for (int y = 0; y < size; y++)
             {
-                float fy = (y * inv) * 2f - 1f;
+                float fy = y * inv * 2f - 1f;
                 for (int x = 0; x < size; x++)
                 {
-                    float fx = (x * inv) * 2f - 1f;
-                    float r = Mathf.Clamp01(1f - Mathf.Sqrt(fx * fx + fy * fy));
-                    byte a = (byte)Mathf.RoundToInt(r * r * 255f);
-                    cols[y * size + x] = new Color32(255, 255, 255, a);
+                    float fx = x * inv * 2f - 1f;
+                    float r = Mathf.Sqrt(fx * fx + fy * fy);
+                    float ang = Mathf.Atan2(fy, fx);
+                    // Organic asymmetric ragged star spikes + bright hot core
+                    float lobes = 0.72f
+                        + 0.22f * Mathf.Cos(ang * 5f + 0.4f)
+                        + 0.16f * Mathf.Sin(ang * 9f - 0.8f)
+                        + 0.10f * Mathf.Cos(ang * 14f);
+                    float rayMask = Mathf.Clamp01(1f - r / Mathf.Max(0.25f, lobes));
+                    float core = Mathf.Clamp01(1f - r * 2.2f);
+                    float intensity = Mathf.Clamp01(core * core * 1.4f + Mathf.Pow(rayMask, 2.2f) * 0.92f);
+                    // Color temperature shift: white-hot core -> golden yellow -> fiery deep orange tips
+                    float temp = Mathf.Clamp01(core * 1.35f + rayMask * 0.35f);
+                    byte cr = 255;
+                    byte cg = (byte)Mathf.RoundToInt(Mathf.Lerp(118f, 250f, temp));
+                    byte cb = (byte)Mathf.RoundToInt(Mathf.Lerp(28f, 215f, core * core));
+                    byte ca = (byte)Mathf.RoundToInt(intensity * 255f);
+                    cols[y * size + x] = new Color32(cr, cg, cb, ca);
                 }
             }
             tex.SetPixels32(cols);
@@ -556,25 +814,69 @@ namespace IronFrontier.Presentation
             return tex;
         }
 
-        private static Texture2D BuildStarGlowTexture(int size)
+        private static Texture2D BuildFlameJetTexture(int w, int h)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var cols = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = (y / (float)(h - 1)) * 2f - 1f; // -1..1 across plume width
+                for (int x = 0; x < w; x++)
+                {
+                    float u = x / (float)(w - 1); // 0 = muzzle mouth, 1 = tip
+                    float spread = Mathf.Lerp(0.18f, 0.92f, Mathf.Pow(u, 0.55f));
+                    float edgeNoise = 0.86f + 0.14f * Mathf.Sin(u * 26f + v * 9f);
+                    float radial = Mathf.Clamp01(1f - Mathf.Abs(v) / (spread * edgeNoise));
+                    float axial = Mathf.Clamp01(Mathf.Pow(u, 0.18f) * Mathf.Pow(1f - u, 1.45f) * 2.2f);
+                    float intensity = Mathf.Clamp01(Mathf.Pow(radial, 1.8f) * axial);
+                    float hotCore = Mathf.Clamp01((1f - u * 1.4f) * (1f - Mathf.Abs(v) * 2.4f));
+                    byte cr = 255;
+                    byte cg = (byte)Mathf.RoundToInt(Mathf.Lerp(105f, 248f, Mathf.Clamp01(hotCore + intensity * 0.45f)));
+                    byte cb = (byte)Mathf.RoundToInt(Mathf.Lerp(22f, 210f, hotCore * hotCore));
+                    byte ca = (byte)Mathf.RoundToInt(intensity * 255f);
+                    cols[y * w + x] = new Color32(cr, cg, cb, ca);
+                }
+            }
+            tex.SetPixels32(cols);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        private static Texture2D BuildSoftSmokePuffTexture(int size)
         {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             float inv = 1f / (size - 1);
             var cols = new Color32[size * size];
             for (int y = 0; y < size; y++)
             {
-                float fy = (y * inv) * 2f - 1f;
+                float fy = y * inv * 2f - 1f;
                 for (int x = 0; x < size; x++)
                 {
-                    float fx = (x * inv) * 2f - 1f;
+                    float fx = x * inv * 2f - 1f;
                     float d = Mathf.Sqrt(fx * fx + fy * fy);
-                    float core = Mathf.Clamp01(1f - d);
-                    float cross = Mathf.Max(
-                        Mathf.Clamp01(1f - Mathf.Abs(fx) * 5.5f) * Mathf.Clamp01(1f - Mathf.Abs(fy)),
-                        Mathf.Clamp01(1f - Mathf.Abs(fy) * 5.5f) * Mathf.Clamp01(1f - Mathf.Abs(fx)));
-                    float v = Mathf.Clamp01(core * core * 0.85f + cross * 0.45f);
-                    byte a = (byte)Mathf.RoundToInt(v * 255f);
-                    cols[y * size + x] = new Color32(255, 255, 255, a);
+                    float n = 0.85f + 0.15f * Mathf.Sin(fx * 7f) * Mathf.Cos(fy * 6.5f);
+                    float a = Mathf.Clamp01(1f - d / n);
+                    byte ab = (byte)Mathf.RoundToInt(a * a * 255f);
+                    cols[y * size + x] = new Color32(255, 255, 255, ab);
+                }
+            }
+            tex.SetPixels32(cols);
+            tex.Apply(false, true);
+            return tex;
+        }
+
+        private static Texture2D BuildSparkStreakTexture(int w, int h)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var cols = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = (y / (float)(h - 1)) * 2f - 1f;
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x / (float)(w - 1)) * 2f - 1f;
+                    float a = Mathf.Clamp01(1f - u * u) * Mathf.Clamp01(1f - v * v);
+                    cols[y * w + x] = new Color32(255, 240, 190, (byte)Mathf.RoundToInt(a * a * 255f));
                 }
             }
             tex.SetPixels32(cols);
@@ -585,15 +887,24 @@ namespace IronFrontier.Presentation
         private void OnDestroy()
         {
             if (budgetCoordinator != null) budgetCoordinator.UnregisterCombatVfxPool(this);
-            if (_muzzleFlashMat != null) Destroy(_muzzleFlashMat);
+            if (_muzzleCoreMat != null) Destroy(_muzzleCoreMat);
+            if (_muzzleJetMat != null) Destroy(_muzzleJetMat);
             if (_impactFlashMat != null) Destroy(_impactFlashMat);
-            if (_smokeMat != null) Destroy(_smokeMat);
-            if (_dustMat != null) Destroy(_dustMat);
+            if (_blastFlipMat != null) Destroy(_blastFlipMat);
+            if (_smokeFlipMat != null) Destroy(_smokeFlipMat);
+            if (_shockDustMat != null) Destroy(_shockDustMat);
+            if (_dirtPlumeMat != null) Destroy(_dirtPlumeMat);
+            if (_dirtClodMat != null) Destroy(_dirtClodMat);
             if (_sparkMat != null) Destroy(_sparkMat);
-            if (_envMat != null) Destroy(_envMat);
-            if (_flashTex != null) Destroy(_flashTex);
+            if (_metalSmokeMat != null) Destroy(_metalSmokeMat);
+            if (_envDustMat != null) Destroy(_envDustMat);
+            if (_envChipMat != null) Destroy(_envChipMat);
+            if (_coreFlashTex != null) Destroy(_coreFlashTex);
+            if (_plumeJetTex != null) Destroy(_plumeJetTex);
             if (_softDustTex != null) Destroy(_softDustTex);
+            if (_sparkStreakTex != null) Destroy(_sparkStreakTex);
             if (_quadMesh != null) Destroy(_quadMesh);
+            if (_axialCrossMesh != null) Destroy(_axialCrossMesh);
         }
     }
 }

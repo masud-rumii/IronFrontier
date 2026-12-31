@@ -289,7 +289,9 @@ namespace IronFrontier.Networking
             _combatVfxPool?.ClearAll();
             _destructionVfxPool?.ClearAll();
             _combatAudio?.StopAll();
+            _crewVoice?.ClearAndReset();
             _reloadCuePlayedLocal = false;
+            _wasLocalReloading = false;
             ExitSpectatorMode();
             if (_aimCam != null) _aimCam.ClearFiringCameraKick();
             for (int i = 0; i < _vehicles.Count; i++)
@@ -734,10 +736,14 @@ namespace IronFrontier.Networking
 
         private CombatVfxPool _combatVfxPool;
         private CombatAudioCoordinator _combatAudio;
+        private CrewVoiceCoordinator _crewVoice;
         private TrackedAimCameraController _aimCam;
         private bool _reloadCuePlayedLocal;
+        private bool _wasLocalReloading;
+        private uint _localCrewSeq;
         public CombatVfxPool CombatVfxPool => _combatVfxPool;
         public CombatAudioCoordinator CombatAudio => _combatAudio;
+        public CrewVoiceCoordinator CrewVoice => _crewVoice;
 
         private void EnsureCombatPresentationBound()
         {
@@ -755,6 +761,11 @@ namespace IronFrontier.Networking
             {
                 _combatAudio = CombatAudioCoordinator.FindOrCreateInScene();
                 _combatAudio.Initialize();
+            }
+            if (_crewVoice == null)
+            {
+                _crewVoice = CrewVoiceCoordinator.FindOrCreateInScene();
+                _crewVoice.Initialize();
             }
             if (_aimCam == null) _aimCam = FindAnyObjectByType<TrackedAimCameraController>();
         }
@@ -833,18 +844,42 @@ namespace IronFrontier.Networking
             _combatAudio?.PlayImpact(dto.AttackerEntityId, dto.EventId != 0 ? dto.EventId : dto.ProjectileId, dto.HitPoint, hk);
 
             EnsureVehicleLookupPopulated();
+            bool localAttacker = _vehicleByEntityId.TryGetValue(dto.AttackerEntityId, out CombatNetworkVehicleAuthority atkVeh) && atkVeh != null && atkVeh.IsOwner;
             if (dto.AppliedDamage > 0)
             {
-                if (_vehicleByEntityId.TryGetValue(dto.AttackerEntityId, out CombatNetworkVehicleAuthority atk) && atk.IsOwner)
+                if (localAttacker)
                 {
-                    atk.NotifyClientDamageDealt(dto.AppliedDamage);
+                    atkVeh.NotifyClientDamageDealt(dto.AppliedDamage);
                     LastClientHitEntityId = dto.TargetEntityId;
                     LastClientHitIsVehicle = dto.IsTargetVehicle;
                     LastClientHitShowTimer = 3.0f;
+                    if (_crewVoice != null)
+                    {
+                        uint gen = atkVeh.DisplayLifecycleGeneration;
+                        CrewVoiceOutcome oc = dto.BecameNeutralized ? CrewVoiceOutcome.TargetDestroyed : CrewVoiceOutcome.HitDamage;
+                        _crewVoice.NotifyOutcome(oc, dto.TargetEntityId, gen, dto.EventId, confirmedAuthoritative: true);
+                    }
                 }
                 if (dto.IsTargetVehicle && _vehicleByEntityId.TryGetValue(dto.TargetEntityId, out CombatNetworkVehicleAuthority tgtVeh) && tgtVeh.IsOwner)
                 {
                     tgtVeh.NotifyClientDamageReceived(dto.AppliedDamage);
+                    if (!dto.BecameNeutralized && _crewVoice != null)
+                    {
+                        _crewVoice.NotifyOutcome(CrewVoiceOutcome.PlayerDamaged, dto.TargetEntityId, tgtVeh.DisplayLifecycleGeneration, dto.EventId, confirmedAuthoritative: true);
+                    }
+                }
+            }
+            else if (localAttacker && _crewVoice != null)
+            {
+                // Explicit local-player non-damaging hit or confirmed terrain/environment miss.
+                uint gen = atkVeh.DisplayLifecycleGeneration;
+                if (hk == CombatHitKind.TrainingTarget || hk == CombatHitKind.Vehicle)
+                {
+                    _crewVoice.NotifyOutcome(CrewVoiceOutcome.NoDamage, dto.TargetEntityId, gen, dto.EventId, confirmedAuthoritative: true);
+                }
+                else if (hk == CombatHitKind.Terrain || hk == CombatHitKind.Environment)
+                {
+                    _crewVoice.NotifyOutcome(CrewVoiceOutcome.Miss, dto.AttackerEntityId, gen, dto.EventId, confirmedAuthoritative: true);
                 }
             }
         }
@@ -875,6 +910,10 @@ namespace IronFrontier.Networking
             _destructionVfxPool?.PlayDestruction(entityId, destEventId, worldPos, follow, rp.burningWreckDurationSeconds, rp.extinguishedSmokeTailSeconds);
             bool isLocal = veh.IsOwner;
             _combatAudio?.PlayTankExplosion(entityId, destEventId, worldPos, isLocal);
+            if (isLocal)
+            {
+                _crewVoice?.NotifyOutcome(CrewVoiceOutcome.PlayerDestroyed, entityId, generation, destEventId, confirmedAuthoritative: true);
+            }
             if (isLocal && _aimCam != null && !_isLocalSpectating)
             {
                 _aimCam.AddFiringCameraKick(1.6f, 0.32f, 0.45f);
@@ -903,6 +942,11 @@ namespace IronFrontier.Networking
                     if (_aimCam != null && veh.VehicleAuthority != null)
                     {
                         _aimCam.BindVehicle(veh.VehicleAuthority.CameraTarget, veh.VehicleAuthority.TurretPivot, veh.VehicleAuthority.transform);
+                    }
+                    if (_crewVoice != null)
+                    {
+                        _crewVoice.ClearAndReset();
+                        _crewVoice.NotifyOutcome(CrewVoiceOutcome.Respawned, entityId, newGeneration, ++_localCrewSeq, confirmedAuthoritative: true);
                     }
                 }
             }
@@ -983,7 +1027,9 @@ namespace IronFrontier.Networking
             _combatVfxPool?.ClearAll();
             _destructionVfxPool?.ClearAll();
             _combatAudio?.StopAll();
+            _crewVoice?.ClearAndReset();
             _reloadCuePlayedLocal = false;
+            _wasLocalReloading = false;
             ExitSpectatorMode();
             if (_aimCam != null) _aimCam.ClearFiringCameraKick();
             for (int i = 0; i < _vehicles.Count; i++)
@@ -1058,7 +1104,8 @@ namespace IronFrontier.Networking
                 ExitSpectatorMode();
             }
 
-            if (localVeh != null && !localVeh.IsDisplayNeutralized && !localVeh.IsDisplayDestroyedOrRespawning && localVeh.DisplayReloadState == ReloadState.Reloading)
+            bool localReloading = localVeh != null && !localVeh.IsDisplayNeutralized && !localVeh.IsDisplayDestroyedOrRespawning && localVeh.DisplayReloadState == ReloadState.Reloading;
+            if (localReloading)
             {
                 if (!_reloadCuePlayedLocal && localVeh.DisplayReloadRemainingSec <= 1.05f)
                 {
@@ -1069,8 +1116,14 @@ namespace IronFrontier.Networking
             }
             else
             {
+                if (_wasLocalReloading && localVeh != null && !localVeh.IsDisplayNeutralized && !localVeh.IsDisplayDestroyedOrRespawning)
+                {
+                    EnsureCombatPresentationBound();
+                    _crewVoice?.NotifyOutcome(CrewVoiceOutcome.ReloadReady, localVeh.CombatEntityId, localVeh.DisplayLifecycleGeneration, ++_localCrewSeq, confirmedAuthoritative: true);
+                }
                 _reloadCuePlayedLocal = false;
             }
+            _wasLocalReloading = localReloading;
             if (_clientCosmeticProjectileSim != null && visualPool != null)
             {
                 // Fixed 60 Hz accumulator matches server HandleServerTick() Euler integration

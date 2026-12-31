@@ -59,6 +59,7 @@ namespace IronFrontier.Presentation
         private WreckSlot[] _slots;
         private ParticleSystem _embersPs;
         private ParticleSystem _debrisPs;
+        private ParticleSystem _shockwavePs;
         private Texture2D _fallbackFireTex;
         private Texture2D _fallbackSmokeTex;
         private Texture2D _sparkTex;
@@ -167,8 +168,9 @@ namespace IronFrontier.Presentation
                 };
             }
 
-            _embersPs = CreateBurstEmitter("PS_DestructionEmbers", _emberMat, maxParticles: 40, size: 0.34f, speed: 12.0f, life: 1.15f, grav: 0.85f, coneAngle: 62f);
-            _debrisPs = CreateBurstEmitter("PS_DestructionDebris", _debrisMat, maxParticles: 28, size: 0.48f, speed: 9.5f, life: 1.25f, grav: 1.35f, coneAngle: 58f);
+            _embersPs = CreateBurstEmitter("PS_DestructionEmbers", _emberMat, maxParticles: 40, size: 0.34f, speed: 15.5f, life: 1.25f, grav: 0.85f, coneAngle: 64f, stretch: true);
+            _debrisPs = CreateBurstEmitter("PS_DestructionDebris", _debrisMat, maxParticles: 28, size: 0.56f, speed: 11.2f, life: 1.35f, grav: 1.45f, coneAngle: 58f, stretch: false);
+            _shockwavePs = CreateFlipbookEmitter(transform, "PS_DestructionShockwave", _smokeMat, tilesSmkX, tilesSmkY, maxParticles: 16, life: 1.85f, size: 4.8f, upSpeed: 0.9f, grav: 0.05f);
 
             _initialized = true;
             if (budgetCoordinator != null) budgetCoordinator.RegisterDestructionVfxPool(this);
@@ -225,24 +227,41 @@ namespace IronFrontier.Presentation
             s.ElapsedSec = 0f;
             s.BurnDurationSec = burnDurationSec > 0f ? burnDurationSec : defaultBurnDurationSec;
             s.SmokeTailSec = smokeTailSec >= 0f ? smokeTailSec : defaultSmokeTailSec;
-            s.LightDurationSec = fullLod ? 0.65f : 0f;
+            s.LightDurationSec = fullLod ? 0.78f : 0f;
             s.LightRemainingSec = s.LightDurationSec;
-            s.LightPeakIntensity = fullLod ? 10.5f : 0f;
-            s.NextFirePulseAt = 0.42f;
-            s.NextSmokePulseAt = 0.25f;
+            s.LightPeakIntensity = fullLod ? 16.5f : 0f;
+            s.NextFirePulseAt = 0.38f;
+            s.NextSmokePulseAt = 0.22f;
 
             if (s.FlashLight != null)
             {
-                s.FlashLight.transform.position = centerPos + Vector3.up * 1.0f;
+                s.FlashLight.range = 34f;
+                s.FlashLight.transform.position = centerPos + Vector3.up * 1.2f;
                 s.FlashLight.enabled = fullLod;
                 s.FlashLight.intensity = s.LightPeakIntensity;
             }
 
-            // Stage A — Primary animated cinematic fireball + embers + cosmetic debris.
-            EmitBounded(s.FireballPs, centerPos, Quaternion.identity, 1, sizeOverride: fullLod ? 10.2f : 7.8f, lifeOverride: 2.0f);
-            EmitBounded(s.FireballPs, centerPos + new Vector3(0.45f, 0.35f, -0.35f), Quaternion.identity, 1, sizeOverride: fullLod ? 7.4f : 5.4f, lifeOverride: 1.5f);
-            EmitBounded(_embersPs, centerPos, Quaternion.LookRotation(Vector3.up), fullLod ? 22 : 10, sizeOverride: 0f, lifeOverride: 0f);
-            EmitBounded(_debrisPs, centerPos, Quaternion.LookRotation(Vector3.up), fullLod ? 10 : 5, sizeOverride: 0f, lifeOverride: 0f);
+            // Stage A — Primary animated cinematic fireball + embers + cosmetic debris + ground shockwave dust ring.
+            EmitBounded(s.FireballPs, centerPos, Quaternion.identity, 1, sizeOverride: fullLod ? 11.4f : 8.2f, lifeOverride: 2.1f);
+            EmitBounded(s.FireballPs, centerPos + new Vector3(0.55f, 0.45f, -0.40f), Quaternion.identity, 1, sizeOverride: fullLod ? 8.2f : 5.8f, lifeOverride: 1.6f);
+            EmitBounded(_embersPs, centerPos, Quaternion.LookRotation(Vector3.up), fullLod ? 24 : 10, sizeOverride: 0f, lifeOverride: 0f);
+            EmitBounded(_debrisPs, centerPos, Quaternion.LookRotation(Vector3.up), fullLod ? 12 : 5, sizeOverride: 0f, lifeOverride: 0f);
+            if (fullLod && _shockwavePs != null)
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = (k / 8f) * Mathf.PI * 2f;
+                    Vector3 d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    var ep = new ParticleSystem.EmitParams
+                    {
+                        position = worldPos + Vector3.up * 0.4f + d * 1.8f,
+                        velocity = d * 6.8f + Vector3.up * 0.9f,
+                        startSize = 4.6f,
+                        startLifetime = 1.65f,
+                    };
+                    _shockwavePs.Emit(ep, 1);
+                }
+            }
 
             // Stage B — Initial dark billowing smoke kick.
             EmitBounded(s.DarkSmokePs, centerPos + Vector3.up * 0.6f, Quaternion.identity, fullLod ? 2 : 1, sizeOverride: 7.0f, lifeOverride: 3.4f);
@@ -270,6 +289,7 @@ namespace IronFrontier.Presentation
             {
                 if (_embersPs != null) _embersPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 if (_debrisPs != null) _debrisPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (_shockwavePs != null) _shockwavePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
             RecountParticles();
         }
@@ -283,6 +303,7 @@ namespace IronFrontier.Presentation
             }
             if (_embersPs != null) _embersPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (_debrisPs != null) _debrisPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (_shockwavePs != null) _shockwavePs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             Array.Clear(_dedupe, 0, _dedupe.Length);
             _dedupeCursor = 0;
             ActiveParticleCount = 0;
@@ -378,6 +399,7 @@ namespace IronFrontier.Presentation
             }
             if (_embersPs != null) c += _embersPs.particleCount;
             if (_debrisPs != null) c += _debrisPs.particleCount;
+            if (_shockwavePs != null) c += _shockwavePs.particleCount;
             ActiveParticleCount = c;
             if (c > PeakActiveParticles) PeakActiveParticles = c;
         }
@@ -452,7 +474,7 @@ namespace IronFrontier.Presentation
             return ps;
         }
 
-        private ParticleSystem CreateBurstEmitter(string name, Material mat, int maxParticles, float size, float speed, float life, float grav, float coneAngle)
+        private ParticleSystem CreateBurstEmitter(string name, Material mat, int maxParticles, float size, float speed, float life, float grav, float coneAngle, bool stretch = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -482,6 +504,12 @@ namespace IronFrontier.Presentation
             col.color = g;
             var rend = go.GetComponent<ParticleSystemRenderer>();
             rend.sharedMaterial = mat;
+            rend.renderMode = stretch ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
+            if (stretch)
+            {
+                rend.velocityScale = 0.085f;
+                rend.lengthScale = 2.6f;
+            }
             rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             rend.receiveShadows = false;
             return ps;
